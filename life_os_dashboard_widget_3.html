@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Life OS Tracker — Personal 7-Day Rhythm</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+          colors: {
+            notion: {
+              dark: '#191919',
+              cardDark: '#202020',
+              hoverDark: '#2a2a2a',
+              borderDark: '#2f2f2f',
+              light: '#ffffff',
+              cardLight: '#f7f7f5',
+              borderLight: '#e5e5e3'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Base styling & smooth theme transition */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    /* Animated progress bar fill */
+    .progress-fill {
+      transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease;
+    }
+
+    /* Custom checkbox styling */
+    .custom-checkbox:checked {
+      background-color: #10b981;
+      border-color: #10b981;
+    }
+    .custom-checkbox:checked::after {
+      content: '';
+      position: absolute;
+      left: 5px;
+      top: 1.5px;
+      width: 5px;
+      height: 9px;
+      border: solid #ffffff;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+
+    /* Subtle scrollbars suited for Notion embeds */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 9999px; }
+
+    /* Non-truncating responsive pillar grid */
+    .pillar-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+    }
+  </style>
+</head>
+<body class="bg-notion-light dark:bg-notion-dark text-slate-900 dark:text-slate-100 min-h-screen antialiased selection:bg-emerald-500/30">
+
+  <!-- Main Wrapper -->
+  <div class="max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">
+
+    <!-- 1. Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-notion-borderLight dark:border-notion-borderDark">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.65)]"></span>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">Life OS Tracker</h1>
+        </div>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          Personal 7-Day Rhythm · Wealth · Physical · Home · Spiritual · Hygiene
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Overall Cycle Progress Pill -->
+        <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-notion-cardDark border border-notion-borderLight dark:border-notion-borderDark">
+          <span class="text-slate-500 dark:text-slate-400">Cycle:</span>
+          <span id="overall-progress-text" class="font-bold tabular-nums text-slate-900 dark:text-white">0% (0/26)</span>
+        </div>
+
+        <!-- + Log Activity Button -->
+        <button
+          type="button"
+          onclick="openCustomModal()"
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 transition flex items-center gap-1.5 shadow-sm"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+          </svg>
+          <span>Log Activity</span>
+        </button>
+
+        <!-- Start Next Cycle Button -->
+        <button
+          type="button"
+          onclick="openCycleModal()"
+          class="px-3 py-1.5 rounded-lg text-xs font-medium border border-notion-borderLight dark:border-notion-borderDark bg-white dark:bg-notion-cardDark hover:bg-amber-50 dark:hover:bg-amber-950/30 hover:text-amber-700 dark:hover:text-amber-400 hover:border-amber-200 dark:hover:border-amber-900/50 transition"
+        >
+          Start Next Cycle
+        </button>
+
+        <!-- Dark / Light Mode Toggle -->
+        <button
+          type="button"
+          onclick="toggleTheme()"
+          aria-label="Toggle dark and light mode"
+          class="p-1.5 rounded-lg border border-notion-borderLight dark:border-notion-borderDark bg-white dark:bg-notion-cardDark hover:bg-slate-100 dark:hover:bg-notion-hoverDark transition"
+        >
+          <svg class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" />
+          </svg>
+          <svg class="w-4 h-4 block dark:hidden text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. 7-Day Rhythm Bar (Day 1 – Day 7, NO calendar dates) -->
+    <section aria-label="7-Day Rhythm Bar" class="bg-notion-cardLight dark:bg-notion-cardDark border border-notion-borderLight dark:border-notion-borderDark rounded-xl p-3.5 sm:p-4 shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+            7-Day Rhythm
+          </span>
+          <span id="cycle-number-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-300 tabular-nums">
+            Cycle #1
+          </span>
+        </div>
+        <div id="last-cycle-summary" class="text-[11px] font-medium">
+          <!-- Populated by JS if previous cycle exists -->
+        </div>
+      </div>
+
+      <!-- 7 Clickable Day Pills -->
+      <div id="rhythm-bar" class="grid grid-cols-7 gap-1.5 sm:gap-2.5">
+        <!-- Dynamically rendered Day 1 – Day 7 -->
+      </div>
+
+      <!-- Subtle Legend -->
+      <div class="flex flex-wrap items-center gap-3 mt-2.5 text-[10px] text-slate-500 dark:text-slate-400">
+        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600 inline-block"></span> Neutral / Upcoming</span>
+        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span> Active (Done)</span>
+        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500 inline-block"></span> Missed (Skipped)</span>
+        <span class="ml-auto hidden sm:inline">Click any day to cycle its status</span>
+      </div>
+    </section>
+
+    <!-- 3. Pillar Cards Grid (Non-truncating, responsive) -->
+    <section aria-label="Pillar Cards" id="pillar-cards" class="pillar-grid">
+      <!-- Dynamically rendered 5 pillar cards -->
+    </section>
+
+    <!-- 4. Selected Pillar Detail & Checklist Panel -->
+    <section class="bg-notion-cardLight dark:bg-notion-cardDark border border-notion-borderLight dark:border-notion-borderDark rounded-xl overflow-hidden shadow-sm">
+      <!-- Panel Header -->
+      <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-notion-borderLight dark:border-notion-borderDark bg-white/60 dark:bg-white/[0.02]">
+        <div class="flex items-center gap-2.5">
+          <span id="active-pillar-icon" class="text-xl leading-none">💰</span>
+          <div>
+            <h2 id="active-pillar-title" class="text-sm sm:text-base font-semibold">Wealth & Studies</h2>
+            <p id="active-pillar-goal" class="text-[11px] text-slate-500 dark:text-slate-400">Goal: 6 days · Target 48h</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onclick="quickCompleteNext()"
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 hover:bg-emerald-500/20 transition"
+        >
+          +1 Quick Complete
+        </button>
+      </div>
+
+      <!-- Checklist Items -->
+      <div id="pillar-tasks" class="divide-y divide-notion-borderLight dark:divide-notion-borderDark">
+        <!-- Dynamically rendered checklist items -->
+      </div>
+
+      <!-- 5. Collapsible Wealth Roadmap (Shown inside Wealth & Studies panel) -->
+      <div id="roadmap-wrapper" class="border-t border-notion-borderLight dark:border-notion-borderDark">
+        <button
+          type="button"
+          onclick="toggleRoadmap()"
+          class="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-slate-200/40 dark:hover:bg-white/[0.03] transition"
+        >
+          <div class="flex items-center gap-2">
+            <svg id="roadmap-chevron" class="w-4 h-4 text-slate-500 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+            </svg>
+            <span class="text-xs sm:text-sm font-semibold">Wealth Roadmap (Step -9 → Step 5)</span>
+          </div>
+          <span id="roadmap-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-slate-300 tabular-nums">
+            0/15 milestones
+          </span>
+        </button>
+
+        <div id="roadmap-content" class="hidden px-4 pb-4 pt-1">
+          <div id="roadmap-list" class="grid grid-cols-1 md:grid-cols-2 gap-2">
+            <!-- Dynamically rendered roadmap steps -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="text-center text-[11px] text-slate-400 dark:text-slate-500 pt-1">
+      Saved locally in your browser · No dates · Runs on your personal 7-day rhythm
+    </footer>
+  </div>
+
+  <!-- 6. "+ Log Activity" Modal -->
+  <div id="custom-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/55 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-notion-cardDark border border-notion-borderLight dark:border-notion-borderDark rounded-xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold">Log Custom Activity</h3>
+        <button type="button" onclick="closeCustomModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-white text-sm px-1">✕</button>
+      </div>
+      <form onsubmit="submitCustomActivity(event)" class="space-y-3">
+        <div>
+          <label for="custom-name" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Activity Name</label>
+          <input
+            id="custom-name"
+            type="text"
+            required
+            placeholder="e.g., Extra boxing bag rounds"
+            class="w-full px-3 py-2 rounded-lg text-sm bg-slate-50 dark:bg-notion-dark border border-notion-borderLight dark:border-notion-borderDark focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="custom-pillar" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Pillar</label>
+            <select
+              id="custom-pillar"
+              class="w-full px-3 py-2 rounded-lg text-sm bg-slate-50 dark:bg-notion-dark border border-notion-borderLight dark:border-notion-borderDark focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              <option value="wealth">💰 Wealth & Studies</option>
+              <option value="physical">🥊 Gym & Boxing</option>
+              <option value="home">🏠 Cleaning & Home</option>
+              <option value="spiritual">🙏 Spiritual & Prayer</option>
+              <option value="hygiene">🧼 Hygiene & Grooming</option>
+            </select>
+          </div>
+          <div>
+            <label for="custom-hours" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Hours</label>
+            <input
+              id="custom-hours"
+              type="number"
+              min="0"
+              step="0.5"
+              value="1"
+              class="w-full px-3 py-2 rounded-lg text-sm bg-slate-50 dark:bg-notion-dark border border-notion-borderLight dark:border-notion-borderDark focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+        </div>
+        <div>
+          <label for="custom-note" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Optional Note</label>
+          <input
+            id="custom-note"
+            type="text"
+            placeholder="e.g., Focused on footwork & speed"
+            class="w-full px-3 py-2 rounded-lg text-sm bg-slate-50 dark:bg-notion-dark border border-notion-borderLight dark:border-notion-borderDark focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeCustomModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-notion-borderLight dark:border-notion-borderDark hover:bg-slate-100 dark:hover:bg-notion-hoverDark transition">
+            Cancel
+          </button>
+          <button type="submit" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+            Add Activity
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- "Start Next Cycle" Confirmation Modal -->
+  <div id="cycle-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/55 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-notion-cardDark border border-notion-borderLight dark:border-notion-borderDark rounded-xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <h3 class="text-base font-semibold">Start Next Cycle?</h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+        Your current progress and active rhythm days will be archived into the <strong>Last Cycle</strong> summary badge. All checkmarks, custom items, and Day 1–7 pills will reset for your new cycle. Your <strong>Wealth Roadmap milestones</strong> and theme are kept safe.
+      </p>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeCycleModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-notion-borderLight dark:border-notion-borderDark hover:bg-slate-100 dark:hover:bg-notion-hoverDark transition">
+          Cancel
+        </button>
+        <button type="button" onclick="confirmNextCycle()" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white transition">
+          Start Next Cycle
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'life_os_rhythm_v1';
+
+    // --- Default State Factory ---
+    function createDefaultData() {
+      return {
+        theme: 'dark',
+        activePillar: 'wealth',
+        roadmapOpen: false,
+        cycleNumber: 1,
+        // Day 1..7 rhythm states: 'neutral' | 'active' | 'missed'
+        rhythmDays: ['neutral', 'neutral', 'neutral', 'neutral', 'neutral', 'neutral', 'neutral'],
+        lastCycleSummary: null, // { cycleNumber, activeDays, pct, done, goal, hours }
+        pillars: {
+          wealth: {
+            id: 'wealth',
+            title: 'Wealth & Studies',
+            icon: '💰',
+            accent: 'amber',
+            goalDays: 6,
+            goalHours: 48,
+            subtitle: 'Goal: 6 days · Target 48h (8h/day deep work)',
+            tasks: [
+              { id: 'w1', label: 'Study Day 1 — Math 1 book & page 103', note: 'Start strong with core concepts', hours: 8, done: false, custom: false },
+              { id: 'w2', label: 'Study Day 2 — Exercises PDF', note: 'Work through PDF problem sets', hours: 8, done: false, custom: false },
+              { id: 'w3', label: 'Study Day 3 — Finish remaining exercises', note: 'Complete every unsolved question', hours: 8, done: false, custom: false },
+              { id: 'w4', label: 'Study Day 4 — Practice exams round 1', note: 'Timed exam simulation', hours: 8, done: false, custom: false },
+              { id: 'w5', label: 'Study Day 5 — Repeat exams & reread PDF/notes', note: 'Fix weak spots and reinforce memory', hours: 8, done: false, custom: false },
+              { id: 'w6', label: 'Study Day 6 — Scheduled review & mock test', note: 'Full readiness check before exam', hours: 8, done: false, custom: false }
+            ]
+          },
+          physical: {
+            id: 'physical',
+            title: 'Gym & Boxing',
+            icon: '🥊',
+            accent: 'rose',
+            goalDays: 4,
+            goalHours: 6,
+            subtitle: 'Goal: 4 days · Target 6h (Strength & Boxing)',
+            tasks: [
+              { id: 'p1', label: 'Strength / Lifting session', note: 'Heavy compounds & progressive overload', hours: 1.5, done: false, custom: false },
+              { id: 'p2', label: 'Boxing / Conditioning session', note: 'Footwork, bag work & cardio', hours: 1.5, done: false, custom: false },
+              { id: 'p3', label: 'Full Body / Strength session', note: 'Power, posture & hypertrophy', hours: 1.5, done: false, custom: false },
+              { id: 'p4', label: 'Core / Mobility & Bag work', note: 'Conditioning & recovery rounds', hours: 1.5, done: false, custom: false }
+            ]
+          },
+          home: {
+            id: 'home',
+            title: 'Cleaning & Home',
+            icon: '🏠',
+            accent: 'indigo',
+            goalDays: 2,
+            goalHours: 3,
+            subtitle: 'Goal: 2 days · Target 3h (Clean space, clear mind)',
+            tasks: [
+              { id: 'h1', label: 'Clean room & desk setup', note: 'Reset study workspace & declutter', hours: 1.5, done: false, custom: false },
+              { id: 'h2', label: 'Deep clean house & laundry', note: 'Floors, kitchen, wash & fold clothes', hours: 1.5, done: false, custom: false }
+            ]
+          },
+          spiritual: {
+            id: 'spiritual',
+            title: 'Spiritual & Prayer',
+            icon: '🙏',
+            accent: 'emerald',
+            goalDays: 7,
+            goalHours: 3.5,
+            subtitle: 'Goal: 7 days · Target 3.5h (Prayer & gratitude)',
+            tasks: [
+              { id: 's1', label: 'Day 1 — Daily prayer & gratitude', note: 'Stay humble, kind & focused', hours: 0.5, done: false, custom: false },
+              { id: 's2', label: 'Day 2 — Daily prayer & gratitude', note: 'Strength & clarity for the day', hours: 0.5, done: false, custom: false },
+              { id: 's3', label: 'Day 3 — Daily prayer & gratitude', note: 'Forgive & move forward', hours: 0.5, done: false, custom: false },
+              { id: 's4', label: 'Day 4 — Daily prayer & gratitude', note: 'Discipline & gratitude', hours: 0.5, done: false, custom: false },
+              { id: 's5', label: 'Day 5 — Daily prayer & gratitude', note: 'Thankfulness for blessings', hours: 0.5, done: false, custom: false },
+              { id: 's6', label: 'Day 6 — Daily prayer & gratitude', note: 'Peace & steady resolve', hours: 0.5, done: false, custom: false },
+              { id: 's7', label: 'Day 7 — Daily prayer & gratitude', note: 'Reflect on mindset & purpose', hours: 0.5, done: false, custom: false }
+            ]
+          },
+          hygiene: {
+            id: 'hygiene',
+            title: 'Hygiene & Grooming',
+            icon: '🧼',
+            accent: 'teal',
+            goalDays: 7,
+            goalHours: 3.5,
+            subtitle: 'Goal: 7 days · Target 3.5h (Daily self-care)',
+            tasks: [
+              { id: 'hy1', label: 'Shower & skincare routine (AM/PM)', note: 'Cleanser, moisturizer & SPF', hours: 0.5, done: false, custom: false },
+              { id: 'hy2', label: 'Brush & floss teeth', note: 'Morning & night oral care', hours: 0.5, done: false, custom: false },
+              { id: 'hy3', label: 'Grooming / hair & beard care', note: 'Keep sharp & well-kept', hours: 0.5, done: false, custom: false },
+              { id: 'hy4', label: 'Fresh clothes & fragrance', note: 'Clean fit & confident presence', hours: 0.5, done: false, custom: false },
+              { id: 'hy5', label: 'Nails & trimming check', note: 'Neat hands & grooming details', hours: 0.5, done: false, custom: false },
+              { id: 'hy6', label: 'Bed sheets & towels refresh', note: 'Clean sleep environment', hours: 0.5, done: false, custom: false },
+              { id: 'hy7', label: 'Deep shower / exfoliation', note: 'Full reset for next cycle', hours: 0.5, done: false, custom: false }
+            ]
+          }
+        },
+        roadmap: [
+          { id: 'r1', step: 'Step -9', label: 'Study page 103', done: true },
+          { id: 'r2', step: 'Step -8', label: 'Finish the Math 1 book', done: false },
+          { id: 'r3', step: 'Step -7', label: 'Finish the exercises PDF', done: false },
+          { id: 'r4', step: 'Step -6', label: 'Finish the remaining exercises', done: false },
+          { id: 'r5', step: 'Step -5', label: 'Do a bunch of practice exams', done: false },
+          { id: 'r6', step: 'Step -4', label: 'Repeat exams & reread PDF/notes', done: false },
+          { id: 'r7', step: 'Step -3', label: 'Study at scheduled moments', done: false },
+          { id: 'r8', step: 'Step -2', label: 'Study consistently', done: false },
+          { id: 'r9', step: 'Step -1', label: 'Pass all exams', done: false },
+          { id: 'r10', step: 'Step 0', label: 'High school degree', done: false },
+          { id: 'r11', step: 'Step 1', label: 'Degree', done: false },
+          { id: 'r12', step: 'Step 2', label: 'Get job', done: false },
+          { id: 'r13', step: 'Step 3', label: 'Work', done: false },
+          { id: 'r14', step: 'Step 4', label: 'Save', done: false },
+          { id: 'r15', step: 'Step 5', label: 'Big boss — fulfilled job, financial freedom, sushi, peace of mind', done: false }
+        ]
+      };
+    }
+
+    // Accent colors for progress bars & active highlights
+    const ACCENT_STYLES = {
+      amber:   { bar: 'bg-amber-500',   pct: 'text-amber-500' },
+      rose:    { bar: 'bg-rose-500',    pct: 'text-rose-500' },
+      indigo:  { bar: 'bg-indigo-500',  pct: 'text-indigo-500' },
+      emerald: { bar: 'bg-emerald-500', pct: 'text-emerald-500' },
+      teal:    { bar: 'bg-teal-500',    pct: 'text-teal-500' }
+    };
+
+    // --- State Load & Save ---
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.pillars && Array.isArray(parsed.rhythmDays)) {
+            return parsed;
+          }
+        }
+      } catch (err) {
+        console.warn('Could not load saved state:', err);
+      }
+      return createDefaultData();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        console.warn('Could not save state:', err);
+      }
+    }
+
+    // --- Theme ---
+    function applyTheme() {
+      if (state.theme === 'light') {
+        document.documentElement.classList.remove('dark');
+      } else {
+        document.documentElement.classList.add('dark');
+      }
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+      saveState();
+    }
+
+    // --- Calculations ---
+    function getPillarStats(pillarId) {
+      const p = state.pillars[pillarId];
+      const done = p.tasks.filter(t => t.done).length;
+      const hours = +p.tasks.reduce((sum, t) => sum + (t.done ? Number(t.hours || 0) : 0), 0).toFixed(1);
+      const pct = Math.min(100, Math.round((done / p.goalDays) * 100));
+
+      const accent = ACCENT_STYLES[p.accent] || ACCENT_STYLES.amber;
+
+      // Status badges: Not Started (red), In Progress (amber), Completed (green)
+      let statusLabel = 'Not Started';
+      let badgeClass = 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25';
+      let barClass = accent.bar;
+      let pctClass = 'text-rose-500';
+
+      if (pct >= 100) {
+        statusLabel = 'Completed';
+        badgeClass = 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25';
+        barClass = 'bg-emerald-500';
+        pctClass = 'text-emerald-500';
+      } else if (done > 0) {
+        statusLabel = 'In Progress';
+        badgeClass = 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25';
+        barClass = accent.bar;
+        pctClass = accent.pct;
+      }
+
+      return { done, goal: p.goalDays, hours, goalHours: p.goalHours, pct, statusLabel, badgeClass, barClass, pctClass };
+    }
+
+    function getOverallStats() {
+      let totalDone = 0;
+      let totalGoal = 0;
+      let totalHours = 0;
+      Object.values(state.pillars).forEach(p => {
+        totalDone += Math.min(p.tasks.filter(t => t.done).length, p.goalDays);
+        totalGoal += p.goalDays;
+        totalHours += p.tasks.reduce((sum, t) => sum + (t.done ? Number(t.hours || 0) : 0), 0);
+      });
+      const pct = totalGoal ? Math.round((totalDone / totalGoal) * 100) : 0;
+      return { totalDone, totalGoal, totalHours: +totalHours.toFixed(1), pct };
+    }
+
+    // --- Render Functions ---
+    function renderAll() {
+      applyTheme();
+      renderOverallProgress();
+      renderRhythmBar();
+      renderPillarCards();
+      renderActivePillarPanel();
+      renderRoadmap();
+    }
+
+    function renderOverallProgress() {
+      const s = getOverallStats();
+      document.getElementById('overall-progress-text').textContent = `${s.pct}% (${s.totalDone}/${s.totalGoal})`;
+    }
+
+    function renderRhythmBar() {
+      document.getElementById('cycle-number-badge').textContent = `Cycle #${state.cycleNumber}`;
+
+      const lastEl = document.getElementById('last-cycle-summary');
+      if (state.lastCycleSummary) {
+        const lc = state.lastCycleSummary;
+        const badgeColor =
+          lc.pct >= 80
+            ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
+            : lc.pct > 0
+            ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25'
+            : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25';
+
+        lastEl.innerHTML = `
+          <span class="px-2 py-0.5 rounded-full border ${badgeColor} tabular-nums">
+            Last Cycle (#${lc.cycleNumber}): ${lc.activeDays}/7 active · ${lc.pct}% done
+          </span>
+        `;
+      } else {
+        lastEl.innerHTML = '';
+      }
+
+      const bar = document.getElementById('rhythm-bar');
+      bar.innerHTML = state.rhythmDays.map((status, idx) => {
+        const dayLabel = `Day ${idx + 1}`;
+        let pillClass = 'bg-white dark:bg-notion-dark text-slate-600 dark:text-slate-300 border-notion-borderLight dark:border-notion-borderDark hover:bg-slate-100 dark:hover:bg-notion-hoverDark';
+        let dotClass = 'bg-slate-300 dark:bg-slate-600';
+        let statusText = 'Neutral';
+
+        if (status === 'active') {
+          pillClass = 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/25';
+          dotClass = 'bg-emerald-500';
+          statusText = 'Done';
+        } else if (status === 'missed') {
+          pillClass = 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/40 hover:bg-rose-500/25';
+          dotClass = 'bg-rose-500';
+          statusText = 'Missed';
+        }
+
+        return `
+          <button
+            type="button"
+            onclick="cycleRhythmDay(${idx})"
+            title="${dayLabel}: ${statusText} (click to cycle)"
+            class="flex flex-col items-center justify-center py-2.5 px-1 rounded-lg border transition select-none focus:outline-none focus:ring-2 focus:ring-emerald-500/50 ${pillClass}"
+          >
+            <span class="text-xs font-semibold whitespace-nowrap">${dayLabel}</span>
+            <span class="w-2 h-2 rounded-full mt-1.5 ${dotClass}"></span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderPillarCards() {
+      const container = document.getElementById('pillar-cards');
+      const ids = Object.keys(state.pillars);
+
+      container.innerHTML = ids.map(id => {
+        const p = state.pillars[id];
+        const s = getPillarStats(id);
+        const isSelected = state.activePillar === id;
+
+        return `
+          <button
+            type="button"
+            onclick="selectPillar('${id}')"
+            class="text-left p-3.5 rounded-xl border transition-all duration-150 focus:outline-none ${
+              isSelected
+                ? 'bg-white dark:bg-[#252525] border-slate-900 dark:border-white/75 ring-1 ring-slate-900/10 dark:ring-white/20 shadow-md'
+                : 'bg-notion-cardLight dark:bg-notion-cardDark border-notion-borderLight dark:border-notion-borderDark hover:bg-slate-100 dark:hover:bg-notion-hoverDark'
+            }"
+          >
+            <!-- Row 1: Emoji & Full Title (Never Truncated) -->
+            <div class="flex items-center gap-2 mb-2.5">
+              <span class="text-lg leading-none shrink-0">${p.icon}</span>
+              <span class="text-sm font-semibold leading-snug">${escapeHtml(p.title)}</span>
+            </div>
+
+            <!-- Row 2: Percentage & Status Badge -->
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-bold tabular-nums ${s.pctClass}">${s.pct}%</span>
+              <span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${s.badgeClass}">
+                ${s.statusLabel}
+              </span>
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden mb-2">
+              <div class="h-full rounded-full progress-fill ${s.barClass}" style="width: ${s.pct}%"></div>
+            </div>
+
+            <!-- Row 3: Hours Logged vs Target -->
+            <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+              <span>${s.hours}h logged</span>
+              <span>Target: ${s.goalHours}h</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderActivePillarPanel() {
+      const p = state.pillars[state.activePillar];
+      document.getElementById('active-pillar-icon').textContent = p.icon;
+      document.getElementById('active-pillar-title').textContent = p.title;
+      document.getElementById('active-pillar-goal').textContent = p.subtitle;
+
+      const list = document.getElementById('pillar-tasks');
+      list.innerHTML = p.tasks.map(t => `
+        <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 px-4 py-3 hover:bg-white/70 dark:hover:bg-white/[0.025] transition">
+          <label class="flex items-start gap-3 flex-1 min-w-0 cursor-pointer">
+            <input
+              type="checkbox"
+              ${t.done ? 'checked' : ''}
+              onchange="toggleTask('${p.id}', '${t.id}')"
+              class="custom-checkbox relative appearance-none shrink-0 mt-0.5 w-4 h-4 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-notion-dark cursor-pointer transition"
+            />
+            <div class="min-w-0">
+              <div class="text-sm font-medium ${t.done ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-800 dark:text-slate-100'}">
+                ${escapeHtml(t.label)}
+                ${t.custom ? '<span class="ml-1.5 text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300 align-middle">Custom</span>' : ''}
+              </div>
+              ${t.note ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(t.note)}</div>` : ''}
+            </div>
+          </label>
+
+          <div class="flex items-center gap-2 pl-7 sm:pl-0 shrink-0">
+            <div class="flex items-center gap-1.5">
+              <input
+                type="number"
+                min="0"
+                step="0.5"
+                value="${t.hours}"
+                onchange="updateTaskHours('${p.id}', '${t.id}', this.value)"
+                aria-label="Hours for ${escapeHtml(t.label)}"
+                class="w-16 px-2 py-1 text-xs font-medium text-right tabular-nums rounded-md border border-notion-borderLight dark:border-notion-borderDark bg-white dark:bg-notion-dark focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+              <span class="text-[11px] text-slate-400">hrs</span>
+            </div>
+            ${t.custom ? `
+              <button
+                type="button"
+                onclick="deleteCustomTask('${p.id}', '${t.id}')"
+                title="Delete custom activity"
+                class="p-1 text-slate-400 hover:text-rose-500 transition"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      // Show Wealth Roadmap inside Wealth & Studies tab
+      const roadmapWrapper = document.getElementById('roadmap-wrapper');
+      if (state.activePillar === 'wealth') {
+        roadmapWrapper.classList.remove('hidden');
+      } else {
+        roadmapWrapper.classList.add('hidden');
+      }
+    }
+
+    function renderRoadmap() {
+      const doneCount = state.roadmap.filter(r => r.done).length;
+      document.getElementById('roadmap-badge').textContent = `${doneCount}/${state.roadmap.length} milestones`;
+
+      const content = document.getElementById('roadmap-content');
+      const chevron = document.getElementById('roadmap-chevron');
+      if (state.roadmapOpen) {
+        content.classList.remove('hidden');
+        chevron.style.transform = 'rotate(90deg)';
+      } else {
+        content.classList.add('hidden');
+        chevron.style.transform = 'rotate(0deg)';
+      }
+
+      document.getElementById('roadmap-list').innerHTML = state.roadmap.map(r => `
+        <label class="flex items-center gap-2.5 p-2 rounded-lg border border-notion-borderLight dark:border-notion-borderDark bg-white dark:bg-notion-dark/60 hover:bg-slate-50 dark:hover:bg-white/[0.04] cursor-pointer transition">
+          <input
+            type="checkbox"
+            ${r.done ? 'checked' : ''}
+            onchange="toggleRoadmapItem('${r.id}')"
+            class="custom-checkbox relative appearance-none shrink-0 w-4 h-4 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-notion-dark cursor-pointer transition"
+          />
+          <span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 shrink-0 tabular-nums">${escapeHtml(r.step)}</span>
+          <span class="text-xs ${r.done ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-700 dark:text-slate-200'}">${escapeHtml(r.label)}</span>
+        </label>
+      `).join('');
+    }
+
+    // --- Interactive Actions ---
+    function cycleRhythmDay(index) {
+      const order = ['neutral', 'active', 'missed'];
+      const current = state.rhythmDays[index] || 'neutral';
+      const next = order[(order.indexOf(current) + 1) % order.length];
+      state.rhythmDays[index] = next;
+      saveState();
+      renderRhythmBar();
+    }
+
+    function selectPillar(id) {
+      state.activePillar = id;
+      saveState();
+      renderAll();
+    }
+
+    function toggleTask(pillarId, taskId) {
+      const task = state.pillars[pillarId].tasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.done = !task.done;
+      saveState();
+      renderAll();
+    }
+
+    function updateTaskHours(pillarId, taskId, value) {
+      const task = state.pillars[pillarId].tasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.hours = Math.max(0, parseFloat(value) || 0);
+      saveState();
+      renderPillarCards();
+      renderOverallProgress();
+    }
+
+    function quickCompleteNext() {
+      const p = state.pillars[state.activePillar];
+      const next = p.tasks.find(t => !t.done);
+      if (!next) return;
+      next.done = true;
+      saveState();
+      renderAll();
+    }
+
+    function deleteCustomTask(pillarId, taskId) {
+      const p = state.pillars[pillarId];
+      p.tasks = p.tasks.filter(t => t.id !== taskId);
+      saveState();
+      renderAll();
+    }
+
+    function toggleRoadmap() {
+      state.roadmapOpen = !state.roadmapOpen;
+      saveState();
+      renderRoadmap();
+    }
+
+    function toggleRoadmapItem(id) {
+      const item = state.roadmap.find(r => r.id === id);
+      if (!item) return;
+      item.done = !item.done;
+      saveState();
+      renderRoadmap();
+    }
+
+    // --- Custom Activity Modal ---
+    function openCustomModal() {
+      document.getElementById('custom-pillar').value = state.activePillar;
+      const modal = document.getElementById('custom-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('custom-name').focus();
+    }
+
+    function closeCustomModal() {
+      const modal = document.getElementById('custom-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function submitCustomActivity(e) {
+      e.preventDefault();
+      const name = document.getElementById('custom-name').value.trim();
+      const pillarId = document.getElementById('custom-pillar').value;
+      const hours = Math.max(0, parseFloat(document.getElementById('custom-hours').value) || 0);
+      const note = document.getElementById('custom-note').value.trim();
+      if (!name) return;
+
+      state.pillars[pillarId].tasks.push({
+        id: 'c_' + Date.now(),
+        label: name,
+        note: note || 'Custom logged activity',
+        hours,
+        done: true,
+        custom: true
+      });
+
+      state.activePillar = pillarId;
+      document.getElementById('custom-name').value = '';
+      document.getElementById('custom-note').value = '';
+      document.getElementById('custom-hours').value = '1';
+
+      saveState();
+      closeCustomModal();
+      renderAll();
+    }
+
+    // --- Start Next Cycle Modal ---
+    function openCycleModal() {
+      const modal = document.getElementById('cycle-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeCycleModal() {
+      const modal = document.getElementById('cycle-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmNextCycle() {
+      const stats = getOverallStats();
+      const activeDays = state.rhythmDays.filter(d => d === 'active').length;
+
+      // Archive current cycle summary
+      state.lastCycleSummary = {
+        cycleNumber: state.cycleNumber,
+        activeDays,
+        pct: stats.pct,
+        done: stats.totalDone,
+        goal: stats.totalGoal,
+        hours: stats.totalHours
+      };
+
+      // Reset rhythm days & checklists for the new cycle
+      state.cycleNumber += 1;
+      state.rhythmDays = ['neutral', 'neutral', 'neutral', 'neutral', 'neutral', 'neutral', 'neutral'];
+      Object.values(state.pillars).forEach(p => {
+        p.tasks = p.tasks.filter(t => !t.custom);
+        p.tasks.forEach(t => { t.done = false; });
+      });
+
+      saveState();
+      closeCycleModal();
+      renderAll();
+    }
+
+    // HTML escaping helper for safety
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    // Initialize on load
+    window.addEventListener('DOMContentLoaded', renderAll);
+  </script>
+</body>
+</html>
