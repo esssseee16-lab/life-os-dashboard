@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Life OS Dashboard — Notion Widget</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            notion: {
+              dark: '#191919',
+              cardDark: '#202020',
+              hoverDark: '#2a2a2a',
+              borderDark: '#2f2f2f',
+              light: '#ffffff',
+              cardLight: '#f7f7f5',
+              borderLight: '#e5e5e3'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .progress-fill {
+      transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease;
+    }
+    .custom-checkbox:checked {
+      background-color: #10b981;
+      border-color: #10b981;
+    }
+    .custom-checkbox:checked::after {
+      content: '';
+      position: absolute;
+      left: 5px;
+      top: 1.5px;
+      width: 5px;
+      height: 9px;
+      border: solid white;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+    /* Subtle scrollbar for Notion embeds */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-notion-light dark:bg-notion-dark text-slate-900 dark:text-slate-100 min-h-screen antialiased selection:bg-emerald-500/30">
+
+  <!-- Main Container (Optimized for both full-screen & narrow Notion embeds) -->
+  <div class="max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">
+
+    <!-- Header Bar -->
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-notion-borderLight dark:border-notion-borderDark">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]"></span>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">Life OS Tracker</h1>
+        </div>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          Wealth & Studies · Physical · Home · Spiritual
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Quick Overall Score Badge -->
+        <div id="overall-badge" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 dark:bg-notion-cardDark border border-notion-borderLight dark:border-notion-borderDark">
+          <span class="text-slate-500 dark:text-slate-400">Weekly:</span>
+          <span id="overall-pct" class="font-bold text-slate-800 dark:text-white">0%</span>
+        </div>
+
+        <!-- Custom Activity Button -->
+        <button onclick="openCustomModal()" class="px-3 py-1.5 rounded-md text-xs font-medium bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 transition flex items-center gap-1.5 shadow-sm">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+          <span>Log Activity</span>
+        </button>
+
+        <!-- Reset Week Button -->
+        <button onclick="confirmResetWeek()" title="Reset weekly checkboxes (keeps roadmap)" class="px-2.5 py-1.5 rounded-md text-xs font-medium border border-notion-borderLight dark:border-notion-borderDark bg-white dark:bg-notion-cardDark hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-200 dark:hover:border-rose-900/50 transition">
+          Reset Week
+        </button>
+
+        <!-- Dark / Light Theme Toggle -->
+        <button id="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme" class="p-1.5 rounded-md border border-notion-borderLight dark:border-notion-borderDark bg-white dark:bg-notion-cardDark hover:bg-slate-100 dark:hover:bg-notion-hoverDark transition">
+          <svg id="icon-sun" class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z"/></svg>
+          <svg id="icon-moon" class="w-4 h-4 block dark:hidden text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 1. Top Overview Grid (4 Clickable Pillar Cards) -->
+    <section aria-label="Pillars Overview" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="pillar-cards">
+      <!-- Dynamically rendered by JS -->
+    </section>
+
+    <!-- 2. Detailed View / Active Pillar Panel -->
+    <section class="bg-notion-cardLight dark:bg-notion-cardDark border border-notion-borderLight dark:border-notion-borderDark rounded-xl overflow-hidden shadow-sm">
+      <!-- Panel Header -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-notion-borderLight dark:border-notion-borderDark bg-white/60 dark:bg-white/[0.02]">
+        <div class="flex items-center gap-2.5">
+          <span id="active-pillar-icon" class="text-xl leading-none">💰</span>
+          <div>
+            <h2 id="active-pillar-title" class="text-sm sm:text-base font-semibold">Wealth & Studies</h2>
+            <p id="active-pillar-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400">Goal: 6 days/week · 8h/day target (48h total)</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="quickLogNext()" class="px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 transition">
+            +1 Quick Complete
+          </button>
+        </div>
+      </div>
+
+      <!-- Checklist / Session Logger Items -->
+      <div id="pillar-tasks" class="divide-y divide-notion-borderLight dark:divide-notion-borderDark">
+        <!-- Dynamically rendered by JS -->
+      </div>
+
+      <!-- 4. Collapsible Wealth Roadmap (Only visible when Wealth tab is active) -->
+      <div id="roadmap-wrapper" class="border-t border-notion-borderLight dark:border-notion-borderDark hidden">
+        <button onclick="toggleRoadmap()" class="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-slate-200/40 dark:hover:bg-white/[0.03] transition">
+          <div class="flex items-center gap-2">
+            <svg id="roadmap-chevron" class="w-4 h-4 text-slate-500 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+            <span class="text-xs sm:text-sm font-semibold">Wealth Roadmap (Step -9 → Step 5)</span>
+          </div>
+          <span id="roadmap-progress-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-slate-300">0/15 milestones</span>
+        </button>
+        <div id="roadmap-content" class="hidden px-4 pb-4 pt-1">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2" id="roadmap-list">
+            <!-- Dynamically rendered by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Custom Activities Log Summary (Shows if user added custom logs) -->
+    <section id="custom-log-section" class="hidden bg-notion-cardLight dark:bg-notion-cardDark border border-notion-borderLight dark:border-notion-borderDark rounded-xl p-4">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Custom Logged Activities</h3>
+        <button onclick="clearCustomLogs()" class="text-[11px] text-rose-500 hover:underline">Clear custom logs</button>
+      </div>
+      <div id="custom-log-list" class="space-y-1.5"></div>
+    </section>
+
+    <!-- Footer Note -->
+    <footer class="text-center text-[11px] text-slate-400 dark:text-slate-500 pt-1">
+      Auto-saved locally in your browser · Click any pillar card to focus · Built for Notion embeds
+    </footer>
+  </div>
+
+  <!-- Custom Activity Modal -->
+  <div id="custom-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-notion-cardDark border border-notion-borderLight dark:border-notion-borderDark rounded-xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold">Log Custom Activity</h3>
+        <button onclick="closeCustomModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-white">✕</button>
+      </div>
+      <form onsubmit="submitCustomActivity(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Pillar</label>
+          <select id="custom-pillar" class="w-full px-3 py-2 rounded-lg text-sm bg-slate-50 dark:bg-notion-dark border border-notion-borderLight dark:border-notion-borderDark focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="wealth">💰 Wealth & Studies</option>
+            <option value="physical">🥊 Physical & Strength</option>
+            <option value="home">🏠 Home & Cleaning</option>
+            <option value="spiritual">🙏 Spiritual & Mental</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Activity Title</label>
+          <input id="custom-title" type="text" required placeholder="e.g., Extra boxing bag rounds" class="w-full px-3 py-2 rounded-lg text-sm bg-slate-50 dark:bg-notion-dark border border-notion-borderLight dark:border-notion-borderDark focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Hours Spent</label>
+            <input id="custom-hours" type="number" step="0.5" min="0" value="1" class="w-full px-3 py-2 rounded-lg text-sm bg-slate-50 dark:bg-notion-dark border border-notion-borderLight dark:border-notion-borderDark focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div class="flex items-end pb-1">
+            <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+              <input id="custom-counts-day" type="checkbox" checked class="rounded border-slate-300 text-emerald-500 focus:ring-emerald-500" />
+              Counts as +1 day done
+            </label>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeCustomModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-notion-borderLight dark:border-notion-borderDark hover:bg-slate-100 dark:hover:bg-notion-hoverDark transition">Cancel</button>
+          <button type="submit" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">Add Activity</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirmation Toast / Inline Reset Modal -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-notion-cardDark border border-notion-borderLight dark:border-notion-borderDark rounded-xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <h3 class="text-base font-semibold">Reset Weekly Progress?</h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+        This unchecks all weekly tasks and clears custom logs so you can start a fresh week. Your <strong>Wealth Roadmap milestones</strong> and theme preference will be kept safe.
+      </p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeResetModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-notion-borderLight dark:border-notion-borderDark hover:bg-slate-100 dark:hover:bg-notion-hoverDark transition">Cancel</button>
+        <button onclick="executeResetWeek()" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition">Yes, Reset Week</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- Default State ---
+    const STORAGE_KEY = 'life_os_dashboard_v1';
+
+    const DEFAULT_DATA = {
+      theme: 'dark',
+      activePillar: 'wealth',
+      roadmapOpen: false,
+      pillars: {
+        wealth: {
+          id: 'wealth',
+          title: 'Wealth & Studies',
+          shortTitle: 'Wealth',
+          icon: '💰',
+          goalDays: 6,
+          goalHours: 48,
+          subtitle: 'Goal: 6 days/week · 8h/day target (48h total)',
+          tasks: [
+            { id: 'w1', label: 'Study Day 1 — Step -9: Page 103 & Math 1 book', note: 'Target: 8 hours focus block', hours: 8, done: true },
+            { id: 'w2', label: 'Study Day 2 — Step -7: Exercises PDF', note: 'Target: 8 hours focus block', hours: 8, done: false },
+            { id: 'w3', label: 'Study Day 3 — Step -6: Remaining exercises', note: 'Target: 8 hours focus block', hours: 8, done: false },
+            { id: 'w4', label: 'Study Day 4 — Step -5: Practice exams round 1', note: 'Target: 8 hours focus block', hours: 8, done: false },
+            { id: 'w5', label: 'Study Day 5 — Step -4: Repeat exams & reread PDF/notes', note: 'Target: 8 hours focus block', hours: 8, done: false },
+            { id: 'w6', label: 'Study Day 6 — Step -3/-2: Scheduled review & mock test', note: 'Target: 8 hours focus block', hours: 8, done: false }
+          ]
+        },
+        physical: {
+          id: 'physical',
+          title: 'Physical & Strength',
+          shortTitle: 'Gym / Boxing',
+          icon: '🥊',
+          goalDays: 4,
+          goalHours: 6,
+          subtitle: 'Goal: 4 sessions/week · Lifting & Boxing',
+          tasks: [
+            { id: 'p1', label: 'Gym Session 1 — Strength / Lifting', note: 'Heavy compounds & progressive overload', hours: 1.5, done: false },
+            { id: 'p2', label: 'Gym Session 2 — Boxing / Conditioning', note: 'Footwork, bag work & cardio', hours: 1.5, done: false },
+            { id: 'p3', label: 'Gym Session 3 — Full Body / Strength', note: 'Upper/lower power session', hours: 1.5, done: false },
+            { id: 'p4', label: 'Gym Session 4 — Active Recovery / Bag Work', note: 'Light rounds, stretching & mobility', hours: 1.5, done: false }
+          ]
+        },
+        home: {
+          id: 'home',
+          title: 'Home & Cleaning',
+          shortTitle: 'Cleaning',
+          icon: '🏠',
+          goalDays: 2,
+          goalHours: 3,
+          subtitle: 'Goal: 2 days/week · Clean space, sharp mind',
+          tasks: [
+            { id: 'h1', label: 'Clean room & desk setup', note: 'Clear workspace for 8h study blocks', hours: 1, done: false },
+            { id: 'h2', label: 'Deep clean house / laundry', note: 'Floors, kitchen, wash & fold clothes', hours: 2, done: false }
+          ]
+        },
+        spiritual: {
+          id: 'spiritual',
+          title: 'Spiritual & Mental',
+          shortTitle: 'Spiritual',
+          icon: '🙏',
+          goalDays: 7,
+          goalHours: 3.5,
+          subtitle: 'Goal: 7 days/week · Prayer, gratitude & reflection',
+          tasks: [
+            { id: 's1', label: 'Monday — Daily prayer & gratitude', note: 'Morning intention & calm', hours: 0.5, done: false },
+            { id: 's2', label: 'Tuesday — Daily prayer & gratitude', note: 'Stay humble & kind', hours: 0.5, done: false },
+            { id: 's3', label: 'Wednesday — Daily prayer & gratitude', note: 'Forgive & stay focused', hours: 0.5, done: false },
+            { id: 's4', label: 'Thursday — Daily prayer & gratitude', note: 'Strength & discipline', hours: 0.5, done: false },
+            { id: 's5', label: 'Friday — Daily prayer & gratitude', note: 'Thanks for blessings', hours: 0.5, done: false },
+            { id: 's6', label: 'Saturday — Daily prayer & gratitude', note: 'Peace & reset', hours: 0.5, done: false },
+            { id: 's7', label: 'Sunday — Prayer & Weekly reflection', note: 'Review Wealth/Status mindset', hours: 0.5, done: false }
+          ]
+        }
+      },
+      roadmap: [
+        { id: 'r1', step: 'Step -9', label: 'Study page 103', done: true },
+        { id: 'r2', step: 'Step -8', label: 'Finish the Math 1 book', done: false },
+        { id: 'r3', step: 'Step -7', label: 'Finish the exercises PDF', done: false },
+        { id: 'r4', step: 'Step -6', label: 'Finish the remaining exercises', done: false },
+        { id: 'r5', step: 'Step -5', label: 'Do a bunch of practice exams', done: false },
+        { id: 'r6', step: 'Step -4', label: 'Repeat exams & reread PDF/notes', done: false },
+        { id: 'r7', step: 'Step -3', label: 'Study at scheduled moments', done: false },
+        { id: 'r8', step: 'Step -2', label: 'Study consistently (6 days/week)', done: false },
+        { id: 'r9', step: 'Step -1', label: 'Pass all exams', done: false },
+        { id: 'r10', step: 'Step 0', label: 'Get high school degree', done: false },
+        { id: 'r11', step: 'Step 1', label: 'Get university / college degree', done: false },
+        { id: 'r12', step: 'Step 2', label: 'Get job', done: false },
+        { id: 'r13', step: 'Step 3', label: 'Work', done: false },
+        { id: 'r14', step: 'Step 4', label: 'Save', done: false },
+        { id: 'r15', step: 'Step 5', label: 'Big Boss — Sushi, fulfillment & financial freedom', done: false }
+      ],
+      customLogs: []
+    };
+
+    let state = loadState();
+
+    // --- Persistence ---
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {
+        console.warn('Could not read localStorage:', e);
+      }
+      return JSON.parse(JSON.stringify(DEFAULT_DATA));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Could not save to localStorage:', e);
+      }
+    }
+
+    // --- Theme ---
+    function applyTheme() {
+      if (state.theme === 'dark') {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+      saveState();
+    }
+
+    // --- Stats Calculation ---
+    function getPillarStats(pillarId) {
+      const p = state.pillars[pillarId];
+      const baseDone = p.tasks.filter(t => t.done).length;
+      const baseHours = p.tasks.reduce((sum, t) => sum + (t.done ? Number(t.hours || 0) : 0), 0);
+
+      const customForPillar = state.customLogs.filter(c => c.pillar === pillarId);
+      const customDays = customForPillar.filter(c => c.countsDay).length;
+      const customHours = customForPillar.reduce((sum, c) => sum + Number(c.hours || 0), 0);
+
+      const done = baseDone + customDays;
+      const hours = +(baseHours + customHours).toFixed(1);
+      const pct = Math.min(100, Math.round((done / p.goalDays) * 100));
+
+      let status = 'Not Started';
+      let badgeClasses = 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20';
+      let barColor = 'bg-rose-500';
+
+      if (pct >= 100) {
+        status = 'Completed';
+        badgeClasses = 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20';
+        barColor = 'bg-emerald-500';
+      } else if (done > 0) {
+        status = 'In Progress';
+        badgeClasses = 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20';
+        barColor = 'bg-amber-500';
+      }
+
+      return { done, goal: p.goalDays, hours, goalHours: p.goalHours, pct, status, badgeClasses, barColor };
+    }
+
+    // --- Render Functions ---
+    function renderAll() {
+      applyTheme();
+      renderCards();
+      renderActivePanel();
+      renderRoadmap();
+      renderCustomLogs();
+      renderOverallBadge();
+    }
+
+    function renderOverallBadge() {
+      const ids = Object.keys(state.pillars);
+      const totalDone = ids.reduce((sum, id) => sum + Math.min(getPillarStats(id).done, state.pillars[id].goalDays), 0);
+      const totalGoal = ids.reduce((sum, id) => sum + state.pillars[id].goalDays, 0);
+      const pct = Math.round((totalDone / totalGoal) * 100);
+      const el = document.getElementById('overall-pct');
+      if (el) el.textContent = `${pct}% (${totalDone}/${totalGoal})`;
+    }
+
+    function renderCards() {
+      const container = document.getElementById('pillar-cards');
+      const ids = Object.keys(state.pillars);
+
+      container.innerHTML = ids.map(id => {
+        const p = state.pillars[id];
+        const s = getPillarStats(id);
+        const isActive = state.activePillar === id;
+
+        return `
+          <button
+            onclick="selectPillar('${id}')"
+            class="text-left p-3.5 rounded-xl border transition-all duration-150 focus:outline-none ${
+              isActive
+                ? 'bg-white dark:bg-[#252525] border-slate-900 dark:border-white/70 ring-1 ring-slate-900/10 dark:ring-white/20 shadow-md'
+                : 'bg-notion-cardLight dark:bg-notion-cardDark border-notion-borderLight dark:border-notion-borderDark hover:bg-slate-100 dark:hover:bg-notion-hoverDark'
+            }"
+          >
+            <div class="flex items-start justify-between gap-2 mb-2.5">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-lg leading-none">${p.icon}</span>
+                <span class="font-semibold text-sm truncate">${p.shortTitle}</span>
+              </div>
+              <span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${s.badgeClasses}">
+                ${s.status}
+              </span>
+            </div>
+
+            <div class="flex items-baseline justify-between mb-1.5">
+              <div class="text-xl font-bold tracking-tight tabular-nums">
+                ${s.done}<span class="text-xs font-medium text-slate-400 dark:text-slate-500"> / ${s.goal} days</span>
+              </div>
+              <span class="text-xs font-semibold tabular-nums ${s.pct >= 100 ? 'text-emerald-500' : s.done > 0 ? 'text-amber-500' : 'text-rose-500'}">
+                ${s.pct}%
+              </span>
+            </div>
+
+            <!-- Animated Progress Bar -->
+            <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden mb-2">
+              <div class="h-full rounded-full progress-fill ${s.barColor}" style="width: ${s.pct}%"></div>
+            </div>
+
+            <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+              <span>${s.hours}h logged</span>
+              <span>Target: ${s.goalHours}h</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderActivePanel() {
+      const p = state.pillars[state.activePillar];
+      document.getElementById('active-pillar-icon').textContent = p.icon;
+      document.getElementById('active-pillar-title').textContent = p.title;
+      document.getElementById('active-pillar-subtitle').textContent = p.subtitle;
+
+      const list = document.getElementById('pillar-tasks');
+      list.innerHTML = p.tasks.map(t => `
+        <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 px-4 py-3 hover:bg-white/70 dark:hover:bg-white/[0.025] transition">
+          <label class="flex items-start gap-3 flex-1 min-w-0 cursor-pointer">
+            <input
+              type="checkbox"
+              ${t.done ? 'checked' : ''}
+              onchange="toggleTask('${p.id}', '${t.id}')"
+              class="custom-checkbox relative appearance-none shrink-0 mt-0.5 w-4 h-4 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-notion-dark cursor-pointer transition"
+            />
+            <div class="min-w-0">
+              <div class="text-sm font-medium ${t.done ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-800 dark:text-slate-100'}">
+                ${escapeHtml(t.label)}
+              </div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                ${escapeHtml(t.note)}
+              </div>
+            </div>
+          </label>
+
+          <div class="flex items-center gap-1.5 pl-7 sm:pl-0 shrink-0">
+            <input
+              type="number"
+              min="0"
+              step="0.5"
+              value="${t.hours}"
+              onchange="updateTaskHours('${p.id}', '${t.id}', this.value)"
+              aria-label="Hours for task"
+              class="w-16 px-2 py-1 text-xs font-medium text-right tabular-nums rounded-md border border-notion-borderLight dark:border-notion-borderDark bg-white dark:bg-notion-dark focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+            <span class="text-[11px] text-slate-400">hrs</span>
+          </div>
+        </div>
+      `).join('');
+
+      // Show roadmap only on Wealth tab
+      const roadmapWrapper = document.getElementById('roadmap-wrapper');
+      if (state.activePillar === 'wealth') {
+        roadmapWrapper.classList.remove('hidden');
+      } else {
+        roadmapWrapper.classList.add('hidden');
+      }
+    }
+
+    function renderRoadmap() {
+      const doneCount = state.roadmap.filter(r => r.done).length;
+      document.getElementById('roadmap-progress-badge').textContent = `${doneCount}/${state.roadmap.length} milestones`;
+
+      const content = document.getElementById('roadmap-content');
+      const chevron = document.getElementById('roadmap-chevron');
+      if (state.roadmapOpen) {
+        content.classList.remove('hidden');
+        chevron.style.transform = 'rotate(90deg)';
+      } else {
+        content.classList.add('hidden');
+        chevron.style.transform = 'rotate(0deg)';
+      }
+
+      const list = document.getElementById('roadmap-list');
+      list.innerHTML = state.roadmap.map(r => `
+        <label class="flex items-center gap-2.5 p-2 rounded-lg border border-notion-borderLight dark:border-notion-borderDark bg-white dark:bg-notion-dark/60 hover:bg-slate-50 dark:hover:bg-white/[0.04] cursor-pointer transition">
+          <input
+            type="checkbox"
+            ${r.done ? 'checked' : ''}
+            onchange="toggleRoadmapItem('${r.id}')"
+            class="custom-checkbox relative appearance-none shrink-0 w-4 h-4 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-notion-dark cursor-pointer transition"
+          />
+          <span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 shrink-0 tabular-nums">${escapeHtml(r.step)}</span>
+          <span class="text-xs truncate ${r.done ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-700 dark:text-slate-200'}">${escapeHtml(r.label)}</span>
+        </label>
+      `).join('');
+    }
+
+    function renderCustomLogs() {
+      const section = document.getElementById('custom-log-section');
+      const list = document.getElementById('custom-log-list');
+      if (!state.customLogs.length) {
+        section.classList.add('hidden');
+        return;
+      }
+      section.classList.remove('hidden');
+      list.innerHTML = state.customLogs.map((c, idx) => `
+        <div class="flex items-center justify-between text-xs px-3 py-2 rounded-lg bg-white dark:bg-notion-dark border border-notion-borderLight dark:border-notion-borderDark">
+          <div class="flex items-center gap-2 min-w-0">
+            <span>${state.pillars[c.pillar]?.icon || '✅'}</span>
+            <span class="font-medium truncate">${escapeHtml(c.title)}</span>
+            <span class="text-[10px] text-slate-400">${c.countsDay ? '+1 day' : 'bonus'}</span>
+          </div>
+          <div class="flex items-center gap-3 shrink-0">
+            <span class="text-slate-500 dark:text-slate-400 tabular-nums">${c.hours}h</span>
+            <button onclick="deleteCustomLog(${idx})" class="text-slate-400 hover:text-rose-500 transition">✕</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // --- Actions ---
+    function selectPillar(id) {
+      state.activePillar = id;
+      saveState();
+      renderAll();
+    }
+
+    function toggleTask(pillarId, taskId) {
+      const task = state.pillars[pillarId].tasks.find(t => t.id === taskId);
+      if (task) {
+        task.done = !task.done;
+        saveState();
+        renderAll();
+      }
+    }
+
+    function updateTaskHours(pillarId, taskId, value) {
+      const task = state.pillars[pillarId].tasks.find(t => t.id === taskId);
+      if (task) {
+        task.hours = Math.max(0, parseFloat(value) || 0);
+        saveState();
+        renderCards();
+      }
+    }
+
+    function quickLogNext() {
+      const p = state.pillars[state.activePillar];
+      const next = p.tasks.find(t => !t.done);
+      if (next) {
+        next.done = true;
+        saveState();
+        renderAll();
+      }
+    }
+
+    function toggleRoadmap() {
+      state.roadmapOpen = !state.roadmapOpen;
+      saveState();
+      renderRoadmap();
+    }
+
+    function toggleRoadmapItem(id) {
+      const item = state.roadmap.find(r => r.id === id);
+      if (item) {
+        item.done = !item.done;
+        saveState();
+        renderRoadmap();
+      }
+    }
+
+    // --- Custom Activity Modal ---
+    function openCustomModal() {
+      document.getElementById('custom-pillar').value = state.activePillar;
+      const modal = document.getElementById('custom-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('custom-title').focus();
+    }
+
+    function closeCustomModal() {
+      const modal = document.getElementById('custom-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function submitCustomActivity(e) {
+      e.preventDefault();
+      const pillar = document.getElementById('custom-pillar').value;
+      const title = document.getElementById('custom-title').value.trim();
+      const hours = parseFloat(document.getElementById('custom-hours').value) || 0;
+      const countsDay = document.getElementById('custom-counts-day').checked;
+
+      if (!title) return;
+      state.customLogs.unshift({ pillar, title, hours, countsDay, createdAt: Date.now() });
+      document.getElementById('custom-title').value = '';
+      saveState();
+      closeCustomModal();
+      renderAll();
+    }
+
+    function deleteCustomLog(index) {
+      state.customLogs.splice(index, 1);
+      saveState();
+      renderAll();
+    }
+
+    function clearCustomLogs() {
+      state.customLogs = [];
+      saveState();
+      renderAll();
+    }
+
+    // --- Reset Week Modal ---
+    function confirmResetWeek() {
+      const modal = document.getElementById('reset-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeResetModal() {
+      const modal = document.getElementById('reset-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function executeResetWeek() {
+      Object.values(state.pillars).forEach(p => {
+        p.tasks.forEach(t => { t.done = false; });
+      });
+      state.customLogs = [];
+      saveState();
+      closeResetModal();
+      renderAll();
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    // Initial render
+    window.addEventListener('DOMContentLoaded', renderAll);
+  </script>
+</body>
+</html>
