@@ -1,0 +1,1584 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Life OS Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg-canvas: #ffffff;
+      --bg-card: #f7f7f5;
+      --bg-elevated: #efefec;
+      --border-subtle: #e5e5e3;
+      --text-primary: #191919;
+      --text-secondary: #57534e;
+    }
+    html.dark {
+      --bg-canvas: #191919;
+      --bg-card: #202020;
+      --bg-elevated: #282828;
+      --border-subtle: #2f2f2f;
+      --text-primary: #f5f5f4;
+      --text-secondary: #a8a29e;
+    }
+    html, body {
+      min-height: 100%;
+      width: 100%;
+      overflow-x: hidden;
+    }
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .surface-card {
+      background-color: var(--bg-card);
+      border-color: var(--border-subtle);
+    }
+    .surface-elevated {
+      background-color: var(--bg-elevated);
+      border-color: var(--border-subtle);
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .pillars-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 0.75rem;
+    }
+    .progress-fill {
+      transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .custom-check {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 1.15rem;
+      height: 1.15rem;
+      border-radius: 0.35rem;
+      border: 1.5px solid #52525b;
+      background: transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+    .custom-check:checked {
+      background-color: #10b981;
+      border-color: #10b981;
+    }
+    .custom-check:checked::after {
+      content: "";
+      width: 0.35rem;
+      height: 0.65rem;
+      border: solid #ffffff;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg) translate(-0.5px, -0.5px);
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(120, 120, 120, 0.3); border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-emerald-500/30">
+  <div class="max-w-5xl mx-auto px-3 sm:px-6 py-5 sm:py-8 space-y-5">
+    <!-- Top Header & Controls -->
+    <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]"></span>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Life OS Tracker</h1>
+          <span id="sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border surface-elevated text-[var(--text-secondary)]">
+            <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="sync-text">Local only</span>
+          </span>
+        </div>
+        <p class="text-xs sm:text-sm text-[var(--text-secondary)]">
+          Personal 7-Day Rhythm · Wealth · Physical · Home · Spiritual · Hygiene · Tasks · Relax
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div id="cycle-summary-pill" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border surface-elevated tabular-nums">
+          Cycle: 0% (0/34)
+        </div>
+        <button id="btn-open-github-modal" type="button" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium border surface-elevated hover:border-emerald-500/60 transition cursor-pointer">
+          GitHub Sync
+        </button>
+        <button id="btn-open-log-modal" type="button" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer">
+          + Log Activity
+        </button>
+        <button id="btn-next-cycle" type="button" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium border surface-elevated hover:border-emerald-500/60 transition cursor-pointer">
+          Start Next Cycle
+        </button>
+        <button id="btn-reset-data" type="button" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium border border-rose-500/40 text-rose-400 hover:bg-rose-500/10 transition cursor-pointer">
+          Reset Data
+        </button>
+        <button id="btn-theme-toggle" type="button" aria-label="Toggle theme" class="p-2 rounded-lg border surface-elevated hover:border-zinc-500 transition cursor-pointer">
+          <svg id="icon-sun" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg id="icon-moon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 7-Day Rhythm Bar -->
+    <section class="rounded-xl border surface-card p-3.5 sm:p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-sm font-semibold tracking-wide uppercase text-[var(--text-secondary)]">7-Day Rhythm</h2>
+          <span id="cycle-number-badge" class="px-2 py-0.5 rounded-md text-xs font-semibold surface-elevated border">Cycle #1</span>
+          <button id="btn-extra-day" type="button" class="px-2.5 py-0.5 rounded-md text-xs font-semibold border border-dashed border-amber-500/60 text-amber-400 hover:bg-amber-500/10 transition cursor-pointer">
+            + Extra Day
+          </button>
+        </div>
+        <div id="last-cycle-pill" class="hidden text-xs font-medium px-2.5 py-1 rounded-md border tabular-nums"></div>
+      </div>
+
+      <!-- Clean responsive grid with no horizontal sliding -->
+      <div id="rhythm-days-grid" class="grid grid-cols-4 sm:grid-cols-7 gap-1.5"></div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)] pt-0.5">
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-slate-500"></span>Neutral / Upcoming</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Active (Done)</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-rose-400"></span>Missed (Skipped)</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span>Extra Day (logged when used)</span>
+        </div>
+        <span>Click any day to cycle its status</span>
+      </div>
+    </section>
+
+    <!-- Pillars Grid -->
+    <section class="space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold tracking-wide uppercase text-[var(--text-secondary)]">Pillars</h2>
+        <span id="total-hours-summary" class="text-xs text-[var(--text-secondary)] tabular-nums">0h logged this cycle</span>
+      </div>
+      <div id="pillars-grid" class="pillars-grid"></div>
+    </section>
+
+    <!-- Selected Pillar Detail & Checklist Panel (Collapsible) -->
+    <section id="pillar-detail-panel" class="rounded-xl border surface-card p-4 sm:p-5 space-y-4"></section>
+
+    <!-- Collapsible Cycle Activity Log -->
+    <section class="rounded-xl border surface-card overflow-hidden">
+      <button id="btn-toggle-log" type="button" class="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between text-left hover:bg-white/[0.02] transition cursor-pointer">
+        <div class="flex items-center gap-2.5">
+          <svg id="log-chevron" class="w-4 h-4 text-[var(--text-secondary)] transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M6 9l6 6 6-6"></path>
+          </svg>
+          <h2 class="text-sm font-semibold">Cycle Activity Log</h2>
+          <span id="log-count-badge" class="px-2 py-0.5 rounded-full text-xs font-semibold surface-elevated border tabular-nums">0</span>
+        </div>
+        <span class="text-xs text-[var(--text-secondary)]">Review any day</span>
+      </button>
+      <div id="activity-log-body" class="hidden border-t border-[var(--border-subtle)] px-4 sm:px-5 py-4 space-y-3">
+        <div id="log-filters" class="flex flex-wrap items-center gap-1.5"></div>
+        <div id="log-entries" class="space-y-2"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modals -->
+  <div id="modal-backdrop" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div id="modal-log-activity" class="hidden w-full max-w-md rounded-xl border surface-card p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold">Log Custom Activity</h3>
+        <button type="button" data-close-modal class="text-[var(--text-secondary)] hover:text-white cursor-pointer">✕</button>
+      </div>
+      <form id="form-log-activity" class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-[var(--text-secondary)] mb-1">Activity Name</label>
+          <input id="input-activity-label" type="text" required placeholder="e.g. Extra math problem set" class="w-full px-3 py-2 rounded-lg border surface-elevated text-sm outline-none focus:border-emerald-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-[var(--text-secondary)] mb-1">Pillar</label>
+            <select id="select-activity-pillar" class="w-full px-3 py-2 rounded-lg border surface-elevated text-sm outline-none focus:border-emerald-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[var(--text-secondary)] mb-1">Hours</label>
+            <input id="input-activity-hours" type="number" step="0.5" min="0" value="1" class="w-full px-3 py-2 rounded-lg border surface-elevated text-sm outline-none focus:border-emerald-500 tabular-nums" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[var(--text-secondary)] mb-1">Note (optional)</label>
+          <input id="input-activity-note" type="text" placeholder="Short context..." class="w-full px-3 py-2 rounded-lg border surface-elevated text-sm outline-none focus:border-emerald-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal class="px-3.5 py-2 rounded-lg text-xs font-medium border surface-elevated cursor-pointer">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer">Save Activity</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="modal-github-sync" class="hidden w-full max-w-md rounded-xl border surface-card p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold">GitHub Gist Storage</h3>
+        <button type="button" data-close-modal class="text-[var(--text-secondary)] hover:text-white cursor-pointer">✕</button>
+      </div>
+      <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
+        GitHub does not have a free public database API for browser apps, so the cleanest way to use GitHub as cloud storage is a private <strong>GitHub Gist</strong> with a fine-grained/classic token that only has <code>gist</code> scope.
+      </p>
+      <form id="form-github-sync" class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-[var(--text-secondary)] mb-1">GitHub Token (gist scope)</label>
+          <input id="input-github-token" type="password" placeholder="ghp_..." class="w-full px-3 py-2 rounded-lg border surface-elevated text-sm outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[var(--text-secondary)] mb-1">Gist ID (leave blank to create one)</label>
+          <input id="input-github-gist-id" type="text" placeholder="e.g. a1b2c3d4e5f6..." class="w-full px-3 py-2 rounded-lg border surface-elevated text-sm outline-none focus:border-emerald-500" />
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+          <div class="flex items-center gap-2">
+            <button id="btn-github-pull" type="button" class="px-3 py-2 rounded-lg text-xs font-medium border surface-elevated hover:border-sky-400/60 cursor-pointer">Pull from GitHub</button>
+            <button id="btn-github-export" type="button" class="px-3 py-2 rounded-lg text-xs font-medium border surface-elevated hover:border-zinc-400 cursor-pointer">Export JSON</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" data-close-modal class="px-3 py-2 rounded-lg text-xs font-medium border surface-elevated cursor-pointer">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer">Save & Push</button>
+          </div>
+        </div>
+        <p id="github-sync-feedback" class="text-xs text-[var(--text-secondary)] min-h-[1rem]"></p>
+      </form>
+    </div>
+
+    <div id="modal-next-cycle" class="hidden w-full max-w-md rounded-xl border surface-card p-5 space-y-4 shadow-2xl">
+      <h3 class="text-base font-semibold">Start Next Cycle?</h3>
+      <p class="text-sm text-[var(--text-secondary)] leading-relaxed">
+        Current progress will be archived into <strong>Last Cycle</strong>. Checkmarks, custom items, timers, extra days, activity log, and 7-day rhythm reset to <strong>Day 1</strong>. Your <strong>Wealth Roadmap</strong> and theme are preserved.
+      </p>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" data-close-modal class="px-3.5 py-2 rounded-lg text-xs font-medium border surface-elevated cursor-pointer">Cancel</button>
+        <button id="confirm-next-cycle" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer">Start Cycle</button>
+      </div>
+    </div>
+
+    <div id="modal-reset-data" class="hidden w-full max-w-md rounded-xl border surface-card p-5 space-y-4 shadow-2xl">
+      <h3 class="text-base font-semibold text-rose-400">Reset All Data?</h3>
+      <p class="text-sm text-[var(--text-secondary)] leading-relaxed">
+        This wipes local storage and deletes the synced cloud document, returning everything to default values.
+      </p>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" data-close-modal class="px-3.5 py-2 rounded-lg text-xs font-medium border surface-elevated cursor-pointer">Cancel</button>
+        <button id="confirm-reset-data" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white cursor-pointer">Wipe Everything</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast container (intentionally kept empty so no popups block mobile tasks) -->
+  <div id="toast-container" class="hidden"></div>
+
+  <script>
+    const STORAGE_KEY = 'life_os_rhythm_v1';
+    const GITHUB_CFG_KEY = 'life_os_github_gist_v1';
+
+    const ACCENT_BAR = {
+      amber: 'bg-amber-400',
+      rose: 'bg-rose-400',
+      indigo: 'bg-indigo-400',
+      emerald: 'bg-emerald-400',
+      teal: 'bg-teal-400',
+      sky: 'bg-sky-400',
+      violet: 'bg-violet-400',
+    };
+
+    const ROADMAP_STEPS = [
+      { step: 'Step -9', label: 'Study page 103', done: true },
+      { step: 'Step -8', label: 'Finish the Math 1 book', done: false },
+      { step: 'Step -7', label: 'Finish the exercises PDF', done: false },
+      { step: 'Step -6', label: 'Finish the remaining exercises', done: false },
+      { step: 'Step -5', label: 'Do a bunch of practice exams', done: false },
+      { step: 'Step -4', label: 'Repeat exams & reread PDF/notes', done: false },
+      { step: 'Step -3', label: 'Study at scheduled moments', done: false },
+      { step: 'Step -2', label: 'Study consistently', done: false },
+      { step: 'Step -1', label: 'Pass all exams', done: false },
+      { step: 'Step 0', label: 'High school degree', done: false },
+      { step: 'Step 1', label: 'Degree', done: false },
+      { step: 'Step 2', label: 'Get job', done: false },
+      { step: 'Step 3', label: 'Work', done: false },
+      { step: 'Step 4', label: 'Save', done: false },
+      { step: 'Step 5', label: 'Big boss — fulfilled job, financial freedom, sushi, peace of mind', done: false },
+    ];
+
+    function escapeHtml(str = '') {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function createDefaultPillars() {
+      return [
+        {
+          id: 'wealth',
+          title: 'Wealth & Studies',
+          icon: '💰',
+          accent: 'amber',
+          goalDays: 6,
+          goalHours: 48,
+          subtitle: 'Goal: 6 days · Target 48h (8h/day deep work)',
+          tasks: [
+            { id: 'w1', label: 'Study Day 1 — Math 1 book & page 103', note: 'Start strong with core concepts', hours: 8, done: false },
+            { id: 'w2', label: 'Study Day 2 — Exercises PDF', note: 'Work through PDF problem sets', hours: 8, done: false },
+            { id: 'w3', label: 'Study Day 3 — Finish remaining exercises', note: 'Complete every unsolved question', hours: 8, done: false },
+            { id: 'w4', label: 'Study Day 4 — Practice exams round 1', note: 'Timed exam simulation', hours: 8, done: false },
+            { id: 'w5', label: 'Study Day 5 — Repeat exams & reread PDF/notes', note: 'Reinforce weak spots', hours: 8, done: false },
+            { id: 'w6', label: 'Study Day 6 — Scheduled review & mock test', note: 'Final readiness check', hours: 8, done: false },
+          ],
+        },
+        {
+          id: 'physical',
+          title: 'Gym & Boxing',
+          icon: '🥊',
+          accent: 'rose',
+          goalDays: 4,
+          goalHours: 6,
+          subtitle: 'Goal: 4 days · Target 6h (Strength & Boxing)',
+          tasks: [
+            { id: 'p1', label: 'Strength / Lifting session', note: 'Compound lifts', hours: 1.5, done: false },
+            { id: 'p2', label: 'Boxing / Conditioning session', note: 'Footwork & cardio', hours: 1.5, done: false },
+            { id: 'p3', label: 'Full Body / Strength session', note: 'Balanced hypertrophy', hours: 1.5, done: false },
+            { id: 'p4', label: 'Core / Mobility & Bag work', note: 'Heavy bag rounds', hours: 1.5, done: false },
+          ],
+        },
+        {
+          id: 'home',
+          title: 'Cleaning & Home',
+          icon: '🏠',
+          accent: 'indigo',
+          goalDays: 2,
+          goalHours: 3,
+          subtitle: 'Goal: 2 days · Target 3h (Clean space, clear mind)',
+          tasks: [
+            { id: 'h1', label: 'Clean room & desk setup', note: 'Declutter & reset', hours: 1.5, done: false },
+            { id: 'h2', label: 'Deep clean house & laundry', note: 'Floors, surfaces & wash', hours: 1.5, done: false },
+          ],
+        },
+        {
+          id: 'spiritual',
+          title: 'Spiritual & Prayer',
+          icon: '🙏',
+          accent: 'emerald',
+          goalDays: 7,
+          goalHours: 3.5,
+          subtitle: 'Goal: 7 days · Target 3.5h (Prayer & gratitude)',
+          tasks: Array.from({ length: 7 }, (_, i) => ({
+            id: `sp${i + 1}`,
+            label: `Day ${i + 1} — Daily prayer & gratitude`,
+            note: 'Quiet reflection',
+            hours: 0.5,
+            done: false,
+          })),
+        },
+        {
+          id: 'hygiene',
+          title: 'Hygiene & Grooming',
+          icon: '🧼',
+          accent: 'teal',
+          goalDays: 7,
+          goalHours: 3.5,
+          subtitle: 'Goal: 7 days · Target 3.5h (Daily self-care)',
+          tasks: [
+            { id: 'hy1', label: 'Shower & skincare routine (AM/PM)', note: 'Cleanse & moisturize', hours: 0.5, done: false },
+            { id: 'hy2', label: 'Brush & floss teeth', note: 'Morning & night', hours: 0.5, done: false },
+            { id: 'hy3', label: 'Grooming / hair & beard care', note: 'Trim & tidy', hours: 0.5, done: false },
+            { id: 'hy4', label: 'Fresh clothes & fragrance', note: 'Sharp presentation', hours: 0.5, done: false },
+            { id: 'hy5', label: 'Nails & trimming check', note: 'Hands & feet', hours: 0.5, done: false },
+            { id: 'hy6', label: 'Bed sheets & towels refresh', note: 'Fresh bedding', hours: 0.5, done: false },
+            { id: 'hy7', label: 'Deep shower / exfoliation', note: 'Weekly reset', hours: 0.5, done: false },
+          ],
+        },
+        {
+          id: 'tasks',
+          title: 'Tasks & To-Dos',
+          icon: '📝',
+          accent: 'sky',
+          goalDays: 6,
+          goalHours: 6,
+          subtitle: 'Goal: 6 days · Target 6h (Daily focus tasks & errands)',
+          tasks: Array.from({ length: 6 }, (_, i) => ({
+            id: `t${i + 1}`,
+            label: `Day ${i + 1} — Clear priority tasks & errands`,
+            note: 'Inbox zero & admin',
+            hours: 1,
+            done: false,
+          })),
+        },
+        {
+          id: 'relax',
+          title: 'Relax & Chill',
+          icon: '🛋️',
+          accent: 'violet',
+          goalDays: 1,
+          goalHours: 2,
+          subtitle: 'Goal: 1 day · Extra chill turns negative (over-chill)',
+          allowOverChill: true,
+          tasks: [
+            { id: 'r1', label: 'Planned chill day / recovery', note: 'Press +1 again to log over-chill', hours: 2, done: false },
+          ],
+        },
+      ];
+    }
+
+    function createDefaultData() {
+      return {
+        theme: 'dark',
+        cycleNumber: 1,
+        currentDayIndex: 0,
+        selectedPillarId: 'wealth',
+        detailCollapsed: false,
+        logOpen: false,
+        logFilter: 'all',
+        roadmapOpen: false,
+        rhythmDays: Array.from({ length: 7 }, (_, i) => ({
+          day: i + 1,
+          status: 'neutral',
+          extra: false,
+        })),
+        pillars: createDefaultPillars(),
+        roadmap: ROADMAP_STEPS.map((s) => ({ ...s })),
+        activeTimers: {},
+        activityLog: [],
+        lastCycle: null,
+        updatedAt: Date.now(),
+      };
+    }
+
+    function migrateState(raw) {
+      const base = createDefaultData();
+      if (!raw || typeof raw !== 'object') return base;
+
+      const migratedPillars = base.pillars.map((defPillar) => {
+        const saved = Array.isArray(raw.pillars) ? raw.pillars.find((p) => p.id === defPillar.id) : null;
+        if (!saved) return defPillar;
+        const mergedTasks = Array.isArray(saved.tasks) && saved.tasks.length ? saved.tasks : defPillar.tasks;
+        return {
+          ...defPillar,
+          tasks: mergedTasks.map((t) => ({
+            id: t.id || `task_${Math.random().toString(36).slice(2, 8)}`,
+            label: t.label || 'Untitled task',
+            note: t.note || '',
+            hours: Number.isFinite(Number(t.hours)) ? Number(t.hours) : 1,
+            done: Boolean(t.done),
+            custom: Boolean(t.custom),
+            overChill: Boolean(t.overChill),
+          })),
+        };
+      });
+
+      const rhythmDays = Array.isArray(raw.rhythmDays) && raw.rhythmDays.length >= 7
+        ? raw.rhythmDays.map((d, idx) => ({
+            day: Number(d.day) || idx + 1,
+            status: ['neutral', 'active', 'missed'].includes(d.status) ? d.status : 'neutral',
+            extra: Boolean(d.extra) || idx >= 7,
+          }))
+        : base.rhythmDays;
+
+      const roadmap = Array.isArray(raw.roadmap) && raw.roadmap.length === ROADMAP_STEPS.length
+        ? raw.roadmap.map((item, idx) => ({
+            step: ROADMAP_STEPS[idx].step,
+            label: ROADMAP_STEPS[idx].label,
+            done: Boolean(item.done),
+          }))
+        : base.roadmap;
+
+      return {
+        ...base,
+        theme: raw.theme === 'light' ? 'light' : 'dark',
+        cycleNumber: Number(raw.cycleNumber) || 1,
+        currentDayIndex: Math.min(Math.max(Number(raw.currentDayIndex) || 0, 0), rhythmDays.length - 1),
+        selectedPillarId: migratedPillars.some((p) => p.id === raw.selectedPillarId) ? raw.selectedPillarId : 'wealth',
+        detailCollapsed: Boolean(raw.detailCollapsed),
+        logOpen: Boolean(raw.logOpen),
+        logFilter: raw.logFilter || 'all',
+        roadmapOpen: Boolean(raw.roadmapOpen),
+        rhythmDays,
+        pillars: migratedPillars,
+        roadmap,
+        activeTimers: raw.activeTimers && typeof raw.activeTimers === 'object' ? raw.activeTimers : {},
+        activityLog: Array.isArray(raw.activityLog) ? raw.activityLog : [],
+        lastCycle: raw.lastCycle || null,
+        updatedAt: Number(raw.updatedAt) || Date.now(),
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultData();
+        return migrateState(JSON.parse(raw));
+      } catch {
+        return createDefaultData();
+      }
+    }
+
+    let state = loadState();
+    let syncTimer = null;
+
+    function loadGithubConfig() {
+      try {
+        const raw = localStorage.getItem(GITHUB_CFG_KEY);
+        return raw ? JSON.parse(raw) : { token: '', gistId: '' };
+      } catch {
+        return { token: '', gistId: '' };
+      }
+    }
+
+    function saveGithubConfig(cfg) {
+      try {
+        localStorage.setItem(GITHUB_CFG_KEY, JSON.stringify(cfg));
+      } catch {}
+    }
+
+    function setSyncIndicator(mode, label) {
+      const dot = document.getElementById('sync-dot');
+      const text = document.getElementById('sync-text');
+      if (!dot || !text) return;
+      text.textContent = label;
+      dot.className = 'w-1.5 h-1.5 rounded-full ' + (
+        mode === 'synced' ? 'bg-emerald-400'
+        : mode === 'saving' ? 'bg-amber-400 animate-pulse'
+        : mode === 'error' ? 'bg-rose-400'
+        : 'bg-zinc-400'
+      );
+    }
+
+    async function pushToGithubGist(silent = false) {
+      const cfg = loadGithubConfig();
+      const feedback = document.getElementById('github-sync-feedback');
+      if (!cfg.token) {
+        if (feedback) feedback.textContent = 'Add a GitHub token first.';
+        return false;
+      }
+
+      setSyncIndicator('saving', 'GitHub syncing…');
+      const payload = {
+        description: 'Life OS Tracker backup',
+        public: false,
+        files: {
+          'life-os-state.json': {
+            content: JSON.stringify(state, null, 2),
+          },
+        },
+      };
+
+      try {
+        const url = cfg.gistId
+          ? `https://api.github.com/gists/${encodeURIComponent(cfg.gistId)}`
+          : 'https://api.github.com/gists';
+        const method = cfg.gistId ? 'PATCH' : 'POST';
+
+        const res = await fetch(url, {
+          method,
+          headers: {
+            Authorization: `Bearer ${cfg.token}`,
+            Accept: 'application/vnd.github+json',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload),
+        });
+
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        cfg.gistId = data.id || cfg.gistId;
+        saveGithubConfig(cfg);
+
+        const gistInput = document.getElementById('input-github-gist-id');
+        if (gistInput && cfg.gistId) gistInput.value = cfg.gistId;
+
+        setSyncIndicator('synced', 'GitHub synced');
+        if (feedback && !silent) feedback.textContent = `Synced to Gist ${cfg.gistId}.`;
+        return true;
+      } catch (err) {
+        setSyncIndicator('error', 'GitHub error');
+        if (feedback && !silent) feedback.textContent = `Sync failed: ${err.message}`;
+        return false;
+      }
+    }
+
+    async function pullFromGithubGist() {
+      const cfg = loadGithubConfig();
+      const feedback = document.getElementById('github-sync-feedback');
+      if (!cfg.token || !cfg.gistId) {
+        if (feedback) feedback.textContent = 'Enter both a GitHub token and Gist ID to pull.';
+        return;
+      }
+
+      setSyncIndicator('saving', 'Pulling…');
+      try {
+        const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(cfg.gistId)}`, {
+          headers: {
+            Authorization: `Bearer ${cfg.token}`,
+            Accept: 'application/vnd.github+json',
+          },
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const file = data.files?.['life-os-state.json'] || Object.values(data.files || {})[0];
+        if (!file?.content) throw new Error('No state file in Gist');
+
+        state = migrateState(JSON.parse(file.content));
+        saveLocal();
+        renderAll();
+        setSyncIndicator('synced', 'GitHub synced');
+        if (feedback) feedback.textContent = 'Pulled latest state from GitHub.';
+      } catch (err) {
+        setSyncIndicator('error', 'GitHub error');
+        if (feedback) feedback.textContent = `Pull failed: ${err.message}`;
+      }
+    }
+
+    function saveLocal() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {
+        // Ignore storage quota / sandbox errors
+      }
+    }
+
+    function scheduleSync(mode = 'save') {
+      state.updatedAt = Date.now();
+      saveLocal();
+      const ghCfg = loadGithubConfig();
+      if (window.__lifeOsCloud) {
+        if (mode === 'delete') {
+          window.__lifeOsCloud.clear();
+          return;
+        }
+        clearTimeout(syncTimer);
+        window.__lifeOsCloud.setStatus('saving', 'Saving…');
+        syncTimer = setTimeout(() => {
+          window.__lifeOsCloud.save(state);
+        }, 250);
+      } else if (ghCfg.token && ghCfg.gistId && mode === 'save') {
+        clearTimeout(syncTimer);
+        setSyncIndicator('saving', 'GitHub queued…');
+        syncTimer = setTimeout(() => {
+          pushToGithubGist(true);
+        }, 1200);
+      }
+    }
+
+    function applyTheme() {
+      const isDark = state.theme === 'dark';
+      document.documentElement.classList.toggle('dark', isDark);
+      document.getElementById('icon-sun').classList.toggle('hidden', !isDark);
+      document.getElementById('icon-moon').classList.toggle('hidden', isDark);
+    }
+
+    function getCurrentDayNumber() {
+      const d = state.rhythmDays[state.currentDayIndex];
+      return d ? d.day : 1;
+    }
+
+    function addLogEntry({ pillarId, pillarTitle, taskId, label, hours, type = 'complete', day }) {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      state.activityLog.unshift({
+        id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        cycle: state.cycleNumber,
+        day: day || getCurrentDayNumber(),
+        pillarId: pillarId || 'system',
+        pillarTitle: pillarTitle || 'Rhythm',
+        taskId: taskId || null,
+        label,
+        hours: Number(hours) || 0,
+        type,
+        timeStr,
+      });
+    }
+
+    function removeTaskLogEntry(taskId) {
+      if (!taskId) return;
+      const idx = state.activityLog.findIndex((e) => e.cycle === state.cycleNumber && e.taskId === taskId);
+      if (idx !== -1) state.activityLog.splice(idx, 1);
+    }
+
+    function getPillarStats(pillar) {
+      const completedTasks = pillar.tasks.filter((t) => t.done).length;
+      const totalTasks = pillar.tasks.length;
+      const hoursLogged = pillar.tasks.filter((t) => t.done).reduce((sum, t) => sum + (Number(t.hours) || 0), 0);
+
+      if (pillar.allowOverChill) {
+        const overCount = Math.max(0, completedTasks - pillar.goalDays);
+        const cappedDone = Math.min(completedTasks, pillar.goalDays);
+        const pct = Math.round((cappedDone / pillar.goalDays) * 100);
+        return {
+          done: completedTasks,
+          cappedDone,
+          goal: pillar.goalDays,
+          pct,
+          hoursLogged,
+          overChill: overCount > 0,
+          overCount,
+          status: overCount > 0 ? 'overchill' : completedTasks >= pillar.goalDays ? 'done' : completedTasks > 0 ? 'progress' : 'none',
+        };
+      }
+
+      const cappedDone = Math.min(completedTasks, pillar.goalDays);
+      const pct = pillar.goalDays > 0 ? Math.round((cappedDone / pillar.goalDays) * 100) : 0;
+      return {
+        done: completedTasks,
+        cappedDone,
+        goal: pillar.goalDays,
+        pct,
+        hoursLogged,
+        overChill: false,
+        overCount: 0,
+        status: cappedDone >= pillar.goalDays ? 'done' : cappedDone > 0 ? 'progress' : 'none',
+      };
+    }
+
+    function getElapsedMs(taskId) {
+      const t = state.activeTimers[taskId];
+      if (!t) return 0;
+      const base = Number(t.accumulatedMs) || 0;
+      if (t.status === 'running' && t.startedAt) {
+        return base + Math.max(0, Date.now() - t.startedAt);
+      }
+      return base;
+    }
+
+    function formatDuration(ms) {
+      const totalSec = Math.floor(Math.max(0, ms) / 1000);
+      const hrs = Math.floor(totalSec / 3600);
+      const mins = Math.floor((totalSec % 3600) / 60);
+      const secs = totalSec % 60;
+      if (hrs > 0) return `${hrs}h ${String(mins).padStart(2, '0')}m`;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function renderHeader() {
+      let totalCapped = 0;
+      let totalGoal = 0;
+      let totalHours = 0;
+
+      state.pillars.forEach((p) => {
+        const s = getPillarStats(p);
+        totalCapped += s.cappedDone;
+        totalGoal += s.goal;
+        totalHours += s.hoursLogged;
+      });
+
+      const pct = totalGoal > 0 ? Math.round((totalCapped / totalGoal) * 100) : 0;
+      document.getElementById('cycle-summary-pill').textContent = `Cycle: ${pct}% (${totalCapped}/${totalGoal})`;
+      document.getElementById('total-hours-summary').textContent = `${totalHours.toFixed(1).replace(/\.0$/, '')}h logged this cycle`;
+      document.getElementById('cycle-number-badge').textContent = `Cycle #${state.cycleNumber}`;
+
+      const lastPill = document.getElementById('last-cycle-pill');
+      if (state.lastCycle) {
+        const lc = state.lastCycle;
+        const colorClass = lc.pct >= 80
+          ? 'border-emerald-500/40 text-emerald-400 bg-emerald-500/10'
+          : lc.pct > 0
+            ? 'border-amber-500/40 text-amber-400 bg-amber-500/10'
+            : 'border-rose-500/40 text-rose-400 bg-rose-500/10';
+        lastPill.className = `text-xs font-medium px-2.5 py-1 rounded-md border tabular-nums ${colorClass}`;
+        lastPill.textContent = `Last Cycle (#${lc.cycleNumber}): ${lc.activeDays}/7 active · ${lc.pct}% done`;
+        lastPill.classList.remove('hidden');
+      } else {
+        lastPill.classList.add('hidden');
+      }
+    }
+
+    function renderRhythm() {
+      const grid = document.getElementById('rhythm-days-grid');
+      grid.innerHTML = state.rhythmDays.map((d, idx) => {
+        const isSelected = idx === state.currentDayIndex;
+        let dotClass = 'bg-slate-500';
+        let borderClass = 'border-[var(--border-subtle)]';
+        if (d.status === 'active') {
+          dotClass = 'bg-emerald-400';
+          borderClass = 'border-emerald-500/50 bg-emerald-500/5';
+        } else if (d.status === 'missed') {
+          dotClass = 'bg-rose-400';
+          borderClass = 'border-rose-500/50 bg-rose-500/5';
+        } else if (d.extra) {
+          dotClass = 'bg-amber-400';
+          borderClass = 'border-dashed border-amber-500/50 bg-amber-500/5';
+        }
+        const ringClass = isSelected ? 'ring-2 ring-sky-400/90 border-sky-400' : '';
+
+        return `
+          <button type="button" data-day-index="${idx}" class="flex flex-col items-center justify-center gap-1.5 py-2.5 px-2 rounded-lg border surface-elevated ${borderClass} ${ringClass} transition cursor-pointer">
+            <span class="text-xs font-semibold tabular-nums">Day ${d.day}</span>
+            <span class="w-2 h-2 rounded-full ${dotClass}"></span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderPillars() {
+      const grid = document.getElementById('pillars-grid');
+      grid.innerHTML = state.pillars.map((p) => {
+        const stats = getPillarStats(p);
+        const isSelected = p.id === state.selectedPillarId;
+        const hasTimer = p.tasks.some((t) => {
+          const timer = state.activeTimers[t.id];
+          return timer && (timer.status === 'running' || timer.status === 'paused');
+        });
+
+        let badgeText = 'Not Started';
+        let badgeClass = 'bg-rose-500/15 text-rose-400 border-rose-500/30';
+        let cardBorder = isSelected ? 'border-emerald-500/70 ring-1 ring-emerald-500/40' : 'border-[var(--border-subtle)]';
+        let barColor = ACCENT_BAR[p.accent] || 'bg-emerald-400';
+
+        if (stats.status === 'overchill') {
+          badgeText = `Over-chill (-${stats.overCount})`;
+          badgeClass = 'bg-rose-500/20 text-rose-300 border-rose-500/50';
+          cardBorder = isSelected ? 'border-rose-500 ring-1 ring-rose-500/40' : 'border-rose-500/60 bg-rose-500/5';
+          barColor = 'bg-rose-500';
+        } else if (stats.status === 'done') {
+          badgeText = 'Completed';
+          badgeClass = 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
+        } else if (stats.status === 'progress') {
+          badgeText = 'In Progress';
+          badgeClass = 'bg-amber-500/15 text-amber-400 border-amber-500/30';
+        }
+
+        return `
+          <button type="button" data-select-pillar="${p.id}" class="text-left rounded-xl border surface-card ${cardBorder} p-3.5 space-y-2.5 transition hover:border-zinc-500 cursor-pointer">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="text-lg leading-none">${p.icon}</span>
+                ${hasTimer ? '<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>' : ''}
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${badgeText ? '' : 'hidden'} ${badgeClass}">${badgeText}</span>
+            </div>
+            <div class="font-semibold text-sm leading-snug">${escapeHtml(p.title)}</div>
+            <div class="flex items-center justify-between text-xs text-[var(--text-secondary)] tabular-nums">
+              <span>${stats.pct}% (${stats.done}/${stats.goal})</span>
+              <span>${stats.hoursLogged.toFixed(1).replace(/\.0$/, '')}h / ${p.goalHours}h</span>
+            </div>
+            <div class="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+              <div class="h-full rounded-full progress-fill ${barColor}" style="width: ${Math.min(100, stats.pct)}%"></div>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderDetailPanel() {
+      const panel = document.getElementById('pillar-detail-panel');
+      const pillar = state.pillars.find((p) => p.id === state.selectedPillarId) || state.pillars[0];
+      if (!pillar) return;
+
+      const isCollapsed = Boolean(state.detailCollapsed);
+      const chevronRot = isCollapsed ? '-rotate-90' : '';
+
+      const tasksHtml = pillar.tasks.map((task) => {
+        const timer = state.activeTimers[task.id];
+        const isRunning = timer && timer.status === 'running';
+        const isPaused = timer && timer.status === 'paused';
+        const elapsedText = (isRunning || isPaused)
+          ? `<span data-timer-task="${task.id}" class="px-2 py-0.5 rounded text-[11px] font-medium tabular-nums ${isRunning ? 'bg-amber-500/20 text-amber-300' : 'bg-zinc-500/20 text-zinc-300'}">${isRunning ? 'In Progress' : 'Paused'} · ${formatDuration(getElapsedMs(task.id))}</span>`
+          : '';
+
+        return `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-lg border surface-elevated ${task.overChill ? 'border-rose-500/40 bg-rose-500/5' : ''}">
+            <div class="flex items-start gap-3 min-w-0">
+              <input type="checkbox" class="custom-check mt-0.5" data-toggle-task="${pillar.id}:${task.id}" ${task.done ? 'checked' : ''} />
+              <div class="min-w-0 space-y-0.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-sm font-medium ${task.done ? 'line-through text-[var(--text-secondary)]' : ''}">${escapeHtml(task.label)}</span>
+                  ${task.custom ? '<span class="px-1.5 py-0.2 rounded text-[10px] font-medium bg-sky-500/15 text-sky-300 border border-sky-500/30">Custom</span>' : ''}
+                  ${task.overChill ? '<span class="px-1.5 py-0.2 rounded text-[10px] font-medium bg-rose-500/20 text-rose-300 border border-rose-500/40">Over-chill</span>' : ''}
+                  ${elapsedText}
+                </div>
+                ${task.note ? `<p class="text-xs text-[var(--text-secondary)]">${escapeHtml(task.note)}</p>` : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
+              ${!task.done ? `
+                <button type="button" data-timer-toggle="${pillar.id}:${task.id}" class="px-2.5 py-1 rounded-md text-xs font-medium border surface-card hover:border-amber-400/60 transition cursor-pointer">
+                  ${isRunning ? 'Pause' : isPaused ? 'Resume' : 'Start'}
+                </button>
+                <button type="button" data-complete-task="${pillar.id}:${task.id}" class="px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-600/30 transition cursor-pointer">
+                  Complete
+                </button>
+              ` : ''}
+              <label class="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)]">
+                <input type="number" step="0.5" min="0" value="${task.hours}" data-task-hours="${pillar.id}:${task.id}" class="w-16 px-2 py-1 rounded-md border surface-card text-right text-xs text-[var(--text-primary)] tabular-nums outline-none focus:border-emerald-500" />
+                <span>hrs</span>
+              </label>
+              ${(task.custom || task.overChill) ? `
+                <button type="button" data-delete-task="${pillar.id}:${task.id}" class="px-1.5 py-1 rounded text-xs text-rose-400 hover:bg-rose-500/15 cursor-pointer" title="Delete">✕</button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      let roadmapHtml = '';
+      if (pillar.id === 'wealth') {
+        const doneCount = state.roadmap.filter((r) => r.done).length;
+        roadmapHtml = `
+          <div class="pt-2 border-t border-[var(--border-subtle)] space-y-2.5">
+            <button id="btn-toggle-roadmap" type="button" class="w-full flex items-center justify-between text-left cursor-pointer">
+              <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-[var(--text-secondary)] transition-transform ${state.roadmapOpen ? '' : '-rotate-90'}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path d="M6 9l6 6 6-6"></path>
+                </svg>
+                <span class="text-xs font-semibold uppercase tracking-wide">Wealth Roadmap (Step -9 → Step 5)</span>
+              </div>
+              <span class="text-xs text-[var(--text-secondary)] tabular-nums">${doneCount}/${state.roadmap.length} milestones</span>
+            </button>
+            <div class="${state.roadmapOpen ? 'grid' : 'hidden'} grid-cols-1 sm:grid-cols-2 gap-2">
+              ${state.roadmap.map((item, idx) => `
+                <label class="flex items-start gap-2.5 p-2.5 rounded-lg border surface-elevated cursor-pointer">
+                  <input type="checkbox" class="custom-check mt-0.5" data-roadmap-idx="${idx}" ${item.done ? 'checked' : ''} />
+                  <span class="text-xs leading-snug ${item.done ? 'line-through text-[var(--text-secondary)]' : ''}">
+                    <strong class="text-amber-400">${escapeHtml(item.step)}:</strong> ${escapeHtml(item.label)}
+                  </span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      panel.innerHTML = `
+        <div class="space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <button id="btn-toggle-detail" type="button" class="flex items-start gap-2.5 text-left cursor-pointer">
+              <svg class="w-5 h-5 mt-0.5 text-[var(--text-secondary)] transition-transform ${chevronRot}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M6 9l6 6 6-6"></path>
+              </svg>
+              <span class="text-2xl leading-none">${pillar.icon}</span>
+              <div>
+                <h2 class="text-base sm:text-lg font-bold">${escapeHtml(pillar.title)}</h2>
+                <p class="text-xs text-[var(--text-secondary)]">${escapeHtml(pillar.subtitle)}</p>
+              </div>
+            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-quick-start" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/40 hover:bg-amber-500/25 transition cursor-pointer">
+                <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                Quick Start
+              </button>
+              <button id="btn-quick-complete" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-600/30 transition cursor-pointer">
+                +1 Quick Complete
+              </button>
+            </div>
+          </div>
+          <div class="${isCollapsed ? 'hidden' : 'space-y-2.5'}">
+            ${tasksHtml}
+            ${roadmapHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderActivityLog() {
+      const body = document.getElementById('activity-log-body');
+      const chevron = document.getElementById('log-chevron');
+      body.classList.toggle('hidden', !state.logOpen);
+      chevron.classList.toggle('-rotate-90', !state.logOpen);
+
+      const cycleEntries = state.activityLog.filter((e) => e.cycle === state.cycleNumber);
+      document.getElementById('log-count-badge').textContent = String(cycleEntries.length);
+
+      const usedExtraDays = state.rhythmDays
+        .filter((d) => d.extra && cycleEntries.some((e) => e.day === d.day))
+        .map((d) => d.day);
+
+      const filterDays = [1, 2, 3, 4, 5, 6, 7, ...usedExtraDays];
+      const filtersEl = document.getElementById('log-filters');
+      filtersEl.innerHTML = [
+        `<button type="button" data-log-filter="all" class="px-2.5 py-1 rounded-md text-xs font-medium border cursor-pointer ${state.logFilter === 'all' ? 'bg-emerald-600 text-white border-emerald-600' : 'surface-elevated text-[var(--text-secondary)]'}">All Days</button>`,
+        ...filterDays.map((day) => {
+          const active = state.logFilter === String(day);
+          return `<button type="button" data-log-filter="${day}" class="px-2.5 py-1 rounded-md text-xs font-medium border cursor-pointer ${active ? 'bg-emerald-600 text-white border-emerald-600' : 'surface-elevated text-[var(--text-secondary)]'}">Day ${day}</button>`;
+        }),
+      ].join('');
+
+      const filtered = state.logFilter === 'all'
+        ? cycleEntries
+        : cycleEntries.filter((e) => String(e.day) === String(state.logFilter));
+
+      const entriesEl = document.getElementById('log-entries');
+      if (!filtered.length) {
+        entriesEl.innerHTML = `<p class="text-xs text-[var(--text-secondary)] py-2">No activity logged for this filter yet.</p>`;
+        return;
+      }
+
+      entriesEl.innerHTML = filtered.map((entry) => {
+        const isOver = entry.type === 'overchill';
+        const isExtra = entry.type === 'extra_day';
+        const pillar = state.pillars.find((p) => p.id === entry.pillarId);
+        const pillarIcon = isExtra ? '📅' : (pillar?.icon || '');
+        const badgeColor = isOver
+          ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+          : isExtra
+            ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+            : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+
+        return `
+          <div class="flex items-start justify-between gap-3 p-3 rounded-lg border surface-elevated">
+            <div class="min-w-0 space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded text-[11px] font-semibold border tabular-nums ${badgeColor}">Day ${entry.day}</span>
+                <span class="inline-flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)]">
+                  ${pillarIcon ? `<span class="text-sm leading-none">${pillarIcon}</span>` : ''}
+                  <span>${escapeHtml(entry.pillarTitle)}</span>
+                </span>
+              </div>
+              <div class="text-sm break-words">
+                ${escapeHtml(entry.label)}
+                ${entry.hours ? `<span class="text-xs text-[var(--text-secondary)] ml-1 tabular-nums">${entry.hours}h</span>` : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0 text-xs text-[var(--text-secondary)] tabular-nums">
+              <span>${escapeHtml(entry.timeStr || '')}</span>
+              <button type="button" data-delete-log="${entry.id}" class="px-1.5 py-0.5 rounded hover:bg-rose-500/15 hover:text-rose-400 cursor-pointer" title="Remove entry">×</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      applyTheme();
+      renderHeader();
+      renderRhythm();
+      renderPillars();
+      renderDetailPanel();
+      renderActivityLog();
+    }
+
+    function startOrToggleTimer(pillarId, taskId) {
+      const current = state.activeTimers[taskId];
+      if (current && current.status === 'running') {
+        const elapsed = getElapsedMs(taskId);
+        state.activeTimers[taskId] = { status: 'paused', startedAt: null, accumulatedMs: elapsed };
+      } else {
+        const base = current ? Number(current.accumulatedMs) || 0 : 0;
+        state.activeTimers[taskId] = { status: 'running', startedAt: Date.now(), accumulatedMs: base };
+      }
+      state.selectedPillarId = pillarId;
+      scheduleSync('save');
+      renderAll();
+    }
+
+    function completeTask(pillarId, taskId) {
+      const pillar = state.pillars.find((p) => p.id === pillarId);
+      if (!pillar) return;
+      const task = pillar.tasks.find((t) => t.id === taskId);
+      if (!task) return;
+
+      task.done = true;
+      delete state.activeTimers[taskId];
+
+      const dayObj = state.rhythmDays[state.currentDayIndex];
+      if (dayObj && dayObj.status === 'neutral') dayObj.status = 'active';
+
+      addLogEntry({
+        pillarId: pillar.id,
+        pillarTitle: pillar.title,
+        taskId: task.id,
+        label: task.label,
+        hours: task.hours,
+        type: task.overChill ? 'overchill' : 'complete',
+      });
+
+      scheduleSync('save');
+      renderAll();
+    }
+
+    function quickCompletePillar(pillarId) {
+      const pillar = state.pillars.find((p) => p.id === pillarId);
+      if (!pillar) return;
+
+      const runningTask = pillar.tasks.find((t) => !t.done && state.activeTimers[t.id]?.status === 'running');
+      const nextTask = runningTask || pillar.tasks.find((t) => !t.done);
+
+      if (nextTask) {
+        completeTask(pillar.id, nextTask.id);
+        return;
+      }
+
+      if (pillar.allowOverChill) {
+        const overIdx = pillar.tasks.filter((t) => t.overChill).length + 1;
+        const newTask = {
+          id: `chill_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          label: `Extra chill session #${overIdx}`,
+          note: 'Logged past 1-day relax goal',
+          hours: 1,
+          done: true,
+          overChill: true,
+        };
+        pillar.tasks.push(newTask);
+        addLogEntry({
+          pillarId: pillar.id,
+          pillarTitle: pillar.title,
+          taskId: newTask.id,
+          label: newTask.label,
+          hours: newTask.hours,
+          type: 'overchill',
+        });
+        scheduleSync('save');
+        renderAll();
+      }
+    }
+
+    function openModal(modalId) {
+      const backdrop = document.getElementById('modal-backdrop');
+      ['modal-log-activity', 'modal-github-sync', 'modal-next-cycle', 'modal-reset-data'].forEach((id) => {
+        document.getElementById(id).classList.toggle('hidden', id !== modalId);
+      });
+      if (modalId === 'modal-log-activity') {
+        const sel = document.getElementById('select-activity-pillar');
+        sel.innerHTML = state.pillars.map((p) => `<option value="${p.id}">${p.icon} ${escapeHtml(p.title)}</option>`).join('');
+        sel.value = state.selectedPillarId;
+      } else if (modalId === 'modal-github-sync') {
+        const cfg = loadGithubConfig();
+        document.getElementById('input-github-token').value = cfg.token || '';
+        document.getElementById('input-github-gist-id').value = cfg.gistId || '';
+        document.getElementById('github-sync-feedback').textContent = '';
+      }
+      backdrop.classList.remove('hidden');
+    }
+
+    function closeModals() {
+      document.getElementById('modal-backdrop').classList.add('hidden');
+    }
+
+    function bindEvents() {
+      document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        scheduleSync('save');
+        applyTheme();
+      });
+
+      document.getElementById('btn-open-github-modal').addEventListener('click', () => openModal('modal-github-sync'));
+      document.getElementById('btn-open-log-modal').addEventListener('click', () => openModal('modal-log-activity'));
+      document.getElementById('btn-next-cycle').addEventListener('click', () => openModal('modal-next-cycle'));
+      document.getElementById('btn-reset-data').addEventListener('click', () => openModal('modal-reset-data'));
+
+      document.getElementById('form-github-sync').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const token = document.getElementById('input-github-token').value.trim();
+        const gistId = document.getElementById('input-github-gist-id').value.trim();
+        saveGithubConfig({ token, gistId });
+        await pushToGithubGist(false);
+      });
+
+      document.getElementById('btn-github-pull').addEventListener('click', async () => {
+        const token = document.getElementById('input-github-token').value.trim();
+        const gistId = document.getElementById('input-github-gist-id').value.trim();
+        saveGithubConfig({ token, gistId });
+        await pullFromGithubGist();
+      });
+
+      document.getElementById('btn-github-export').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `life-os-cycle-${state.cycleNumber}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        const feedback = document.getElementById('github-sync-feedback');
+        if (feedback) feedback.textContent = 'Exported JSON backup.';
+      });
+
+      document.getElementById('modal-backdrop').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-backdrop' || e.target.closest('[data-close-modal]')) {
+          closeModals();
+        }
+      });
+
+      document.getElementById('form-log-activity').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const label = document.getElementById('input-activity-label').value.trim();
+        const pillarId = document.getElementById('select-activity-pillar').value;
+        const hours = Number(document.getElementById('input-activity-hours').value) || 0;
+        const note = document.getElementById('input-activity-note').value.trim();
+        if (!label) return;
+
+        const pillar = state.pillars.find((p) => p.id === pillarId);
+        if (!pillar) return;
+
+        const task = {
+          id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          label,
+          note,
+          hours,
+          done: true,
+          custom: true,
+        };
+        pillar.tasks.push(task);
+        state.selectedPillarId = pillar.id;
+
+        const dayObj = state.rhythmDays[state.currentDayIndex];
+        if (dayObj && dayObj.status === 'neutral') dayObj.status = 'active';
+
+        addLogEntry({
+          pillarId: pillar.id,
+          pillarTitle: pillar.title,
+          taskId: task.id,
+          label: task.label,
+          hours: task.hours,
+          type: 'complete',
+        });
+
+        e.target.reset();
+        document.getElementById('input-activity-hours').value = '1';
+        closeModals();
+        scheduleSync('save');
+        renderAll();
+      });
+
+      document.getElementById('confirm-next-cycle').addEventListener('click', () => {
+        let activeDays = 0;
+        state.rhythmDays.forEach((d) => { if (d.status === 'active') activeDays++; });
+
+        let totalCapped = 0;
+        let totalGoal = 0;
+        state.pillars.forEach((p) => {
+          const s = getPillarStats(p);
+          totalCapped += s.cappedDone;
+          totalGoal += s.goal;
+        });
+        const pct = totalGoal > 0 ? Math.round((totalCapped / totalGoal) * 100) : 0;
+
+        const fresh = createDefaultData();
+        fresh.theme = state.theme;
+        fresh.roadmap = state.roadmap.map((r) => ({ ...r }));
+        fresh.cycleNumber = state.cycleNumber + 1;
+        fresh.lastCycle = { cycleNumber: state.cycleNumber, activeDays, pct };
+
+        state = fresh;
+        closeModals();
+        scheduleSync('save');
+        renderAll();
+      });
+
+      document.getElementById('confirm-reset-data').addEventListener('click', () => {
+        state = createDefaultData();
+        try { localStorage.removeItem(STORAGE_KEY); } catch {}
+        closeModals();
+        scheduleSync('delete');
+        renderAll();
+      });
+
+      document.getElementById('btn-extra-day').addEventListener('click', () => {
+        const nextDayNum = state.rhythmDays.length + 1;
+        state.rhythmDays.push({ day: nextDayNum, status: 'neutral', extra: true });
+        state.currentDayIndex = state.rhythmDays.length - 1;
+        addLogEntry({
+          pillarId: 'system',
+          pillarTitle: 'Extra Day',
+          label: `Added Day ${nextDayNum}`,
+          hours: 0,
+          type: 'extra_day',
+          day: nextDayNum,
+        });
+        scheduleSync('save');
+        renderAll();
+      });
+
+      document.getElementById('rhythm-days-grid').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-day-index]');
+        if (!btn) return;
+        const idx = Number(btn.dataset.dayIndex);
+        const day = state.rhythmDays[idx];
+        if (!day) return;
+
+        const order = ['neutral', 'active', 'missed'];
+        day.status = order[(order.indexOf(day.status) + 1) % order.length];
+        state.currentDayIndex = idx;
+        scheduleSync('save');
+        renderAll();
+      });
+
+      document.getElementById('pillars-grid').addEventListener('click', (e) => {
+        const card = e.target.closest('[data-select-pillar]');
+        if (!card) return;
+        state.selectedPillarId = card.dataset.selectPillar;
+        state.detailCollapsed = false;
+        scheduleSync('save');
+        renderAll();
+      });
+
+      document.getElementById('pillar-detail-panel').addEventListener('click', (e) => {
+        if (e.target.closest('#btn-toggle-detail')) {
+          state.detailCollapsed = !state.detailCollapsed;
+          scheduleSync('save');
+          renderDetailPanel();
+          return;
+        }
+        if (e.target.closest('#btn-toggle-roadmap')) {
+          state.roadmapOpen = !state.roadmapOpen;
+          scheduleSync('save');
+          renderDetailPanel();
+          return;
+        }
+        if (e.target.closest('#btn-quick-start')) {
+          const pillar = state.pillars.find((p) => p.id === state.selectedPillarId);
+          const target = pillar?.tasks.find((t) => !t.done);
+          if (pillar && target) startOrToggleTimer(pillar.id, target.id);
+          return;
+        }
+        if (e.target.closest('#btn-quick-complete')) {
+          quickCompletePillar(state.selectedPillarId);
+          return;
+        }
+
+        const timerBtn = e.target.closest('[data-timer-toggle]');
+        if (timerBtn) {
+          const [pId, tId] = timerBtn.dataset.timerToggle.split(':');
+          startOrToggleTimer(pId, tId);
+          return;
+        }
+
+        const completeBtn = e.target.closest('[data-complete-task]');
+        if (completeBtn) {
+          const [pId, tId] = completeBtn.dataset.completeTask.split(':');
+          completeTask(pId, tId);
+          return;
+        }
+
+        const delBtn = e.target.closest('[data-delete-task]');
+        if (delBtn) {
+          const [pId, tId] = delBtn.dataset.deleteTask.split(':');
+          const pillar = state.pillars.find((p) => p.id === pId);
+          if (pillar) {
+            pillar.tasks = pillar.tasks.filter((t) => t.id !== tId);
+            delete state.activeTimers[tId];
+            removeTaskLogEntry(tId);
+            scheduleSync('save');
+            renderAll();
+          }
+        }
+      });
+
+      document.getElementById('pillar-detail-panel').addEventListener('change', (e) => {
+        const check = e.target.closest('[data-toggle-task]');
+        if (check) {
+          const [pId, tId] = check.dataset.toggleTask.split(':');
+          const pillar = state.pillars.find((p) => p.id === pId);
+          const task = pillar?.tasks.find((t) => t.id === tId);
+          if (!pillar || !task) return;
+
+          task.done = check.checked;
+          delete state.activeTimers[tId];
+
+          if (task.done) {
+            const dayObj = state.rhythmDays[state.currentDayIndex];
+            if (dayObj && dayObj.status === 'neutral') dayObj.status = 'active';
+            addLogEntry({
+              pillarId: pillar.id,
+              pillarTitle: pillar.title,
+              taskId: task.id,
+              label: task.label,
+              hours: task.hours,
+              type: task.overChill ? 'overchill' : 'complete',
+            });
+          } else {
+            removeTaskLogEntry(tId);
+          }
+
+          scheduleSync('save');
+          renderAll();
+          return;
+        }
+
+        const hoursInput = e.target.closest('[data-task-hours]');
+        if (hoursInput) {
+          const [pId, tId] = hoursInput.dataset.taskHours.split(':');
+          const pillar = state.pillars.find((p) => p.id === pId);
+          const task = pillar?.tasks.find((t) => t.id === tId);
+          if (task) {
+            task.hours = Math.max(0, Number(hoursInput.value) || 0);
+            scheduleSync('save');
+            renderHeader();
+            renderPillars();
+          }
+          return;
+        }
+
+        const roadmapCheck = e.target.closest('[data-roadmap-idx]');
+        if (roadmapCheck) {
+          const idx = Number(roadmapCheck.dataset.roadmapIdx);
+          if (state.roadmap[idx]) {
+            state.roadmap[idx].done = roadmapCheck.checked;
+            scheduleSync('save');
+            renderDetailPanel();
+          }
+        }
+      });
+
+      document.getElementById('btn-toggle-log').addEventListener('click', () => {
+        state.logOpen = !state.logOpen;
+        scheduleSync('save');
+        renderActivityLog();
+      });
+
+      document.getElementById('log-filters').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-log-filter]');
+        if (!btn) return;
+        state.logFilter = btn.dataset.logFilter;
+        scheduleSync('save');
+        renderActivityLog();
+      });
+
+      document.getElementById('log-entries').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-delete-log]');
+        if (!btn) return;
+        const id = btn.dataset.deleteLog;
+        state.activityLog = state.activityLog.filter((item) => item.id !== id);
+        scheduleSync('save');
+        renderActivityLog();
+      });
+    }
+    function bootApp() {
+      try {
+        if (window.__lifeOsBooted) return;
+        window.__lifeOsBooted = true;
+        bindEvents();
+        renderAll();
+        setInterval(() => {
+          document.querySelectorAll('[data-timer-task]').forEach((el) => {
+            const taskId = el.getAttribute('data-timer-task');
+            const timer = state.activeTimers[taskId];
+            if (!timer) return;
+            const prefix = timer.status === 'running' ? 'In Progress' : 'Paused';
+            el.textContent = `${prefix} · ${formatDuration(getElapsedMs(taskId))}`;
+          });
+        }, 1000);
+      } catch (err) {
+        console.error('Render error:', err);
+        const root = document.querySelector('body > div');
+        if (root) {
+          root.innerHTML = '<div class="p-6 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-200 text-sm">Could not render Life OS Tracker. Tap Reset Data or reload.</div>';
+        }
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootApp, { once: true });
+    } else {
+      bootApp();
+    }
+  </script>
+
+  <!-- Optional Firebase Cloud Sync (gracefully falls back to Local only) -->
+  <script type="module">
+    async function initCloudSync() {
+      const dot = document.getElementById('sync-dot');
+      const text = document.getElementById('sync-text');
+
+      function setStatus(mode, label) {
+        if (!dot || !text) return;
+        text.textContent = label;
+        dot.className = 'w-1.5 h-1.5 rounded-full ' + (
+          mode === 'synced' ? 'bg-emerald-400'
+          : mode === 'saving' ? 'bg-amber-400 animate-pulse'
+          : mode === 'error' ? 'bg-rose-400'
+          : 'bg-zinc-400'
+        );
+      }
+
+      try {
+        const rawConfig = window.__firebase_config;
+        if (!rawConfig) {
+          const gh = loadGithubConfig();
+          setStatus(gh.token && gh.gistId ? 'synced' : 'local', gh.token && gh.gistId ? 'GitHub ready' : 'Local only');
+          return;
+        }
+        const firebaseConfig = typeof rawConfig === 'string' ? JSON.parse(rawConfig) : rawConfig;
+        if (!firebaseConfig?.apiKey) {
+          setStatus('local', 'Local only');
+          return;
+        }
+
+        setStatus('saving', 'Connecting…');
+        const [{ initializeApp }, { getAuth, signInAnonymously, signInWithCustomToken }, { getFirestore, doc, setDoc, deleteDoc, onSnapshot }] = await Promise.all([
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js'),
+        ]);
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        if (window.__initial_auth_token) {
+          await signInWithCustomToken(auth, window.__initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        const db = getFirestore(app);
+        const appId = window.__app_id || 'life-os';
+        const userId = auth.currentUser?.uid || 'anon';
+        const ref = doc(db, 'artifacts', appId, 'users', userId, 'life_os_state', 'current');
+        let applyingRemote = false;
+
+        window.__lifeOsCloud = {
+          setStatus,
+          async save(payload) {
+            try {
+              applyingRemote = true;
+              await setDoc(ref, payload);
+              setStatus('synced', 'Cloud synced');
+            } catch {
+              setStatus('error', 'Sync error');
+            } finally {
+              setTimeout(() => { applyingRemote = false; }, 120);
+            }
+          },
+          async clear() {
+            try {
+              setStatus('saving', 'Deleting…');
+              await deleteDoc(ref);
+              setStatus('synced', 'Cloud synced');
+            } catch {
+              setStatus('error', 'Sync error');
+            }
+          },
+        };
+
+        onSnapshot(ref, (snap) => {
+          if (applyingRemote || !snap.exists()) return;
+          const remote = snap.data();
+          if (remote?.updatedAt && remote.updatedAt > (state.updatedAt || 0)) {
+            state = migrateState(remote);
+            saveLocal();
+            renderAll();
+          }
+          setStatus('synced', 'Cloud synced');
+        }, () => {
+          setStatus('error', 'Offline');
+        });
+      } catch {
+        setStatus('local', 'Local only');
+      }
+    }
+
+    initCloudSync();
+  </script>
+</body>
+</html>
